@@ -113,6 +113,36 @@ export const OBJECTIFS = {
     verifier: (b) => !!b,
     cle: () => ['camp.obj.traquer', {}],
   },
+
+  // --- objectifs qui EXIGENT le haut de gamme d'une lignée -----------------
+  //
+  // Chaque lignée a deux coques, et l'histoire ne faisait découvrir que la
+  // première : RANGER, RAPTOR, MAMMOTH et TITAN n'étaient jamais pilotés.
+  // Les objectifs ci-dessous demandent ce que seule la seconde peut faire —
+  // une soute que le MULE n'a pas, une coque que l'AEGIS n'a pas. Le prêt
+  // devient alors une démonstration, pas un cadeau.
+
+  /** Une cargaison qu'aucune petite soute ne peut prendre. Voir MAMMOTH. */
+  livrerLourd: {
+    mode: 'convoi',
+    verifier: (b, p) => !!b && (b.credits || 0) > 0 && (b.volume || 0) >= p.volume,
+    cle: (p) => ['camp.obj.livrerLourd', { n: p.volume }],
+  },
+
+  /** Tenir plus longtemps que ne le permet une coque légère. Voir TITAN. */
+  tenirLongtemps: {
+    mode: 'gardian',
+    verifier: (b, p) => (b.vagues || 0) >= p.vagues && !b.mort,
+    cle: (p) => ['camp.obj.tenirLongtemps', { n: p.vagues }],
+  },
+
+  /** Rapporter de loin sans se faire toucher. Voir RANGER. */
+  ramenerDeLoin: {
+    mode: 'collecte',
+    verifier: (b, p) => b.success && (b.maxDist || 0) >= p.distance
+      && (b.gross || 0) >= p.valeur,
+    cle: (p) => ['camp.obj.ramenerDeLoin', { n: Math.round(p.distance), v: p.valeur }],
+  },
 };
 
 /**
@@ -131,7 +161,8 @@ export const CAMPAGNE = [
     // des colonies alliées, un espace magnifique — et l'onde qui balaie tout
     // au milieu du parcours. Aucun texte ne remplace ça.
     id: 'fete', image: 'c1-fete', accent: 'accent',
-    objectif: 'survivre', params: {},
+    objectif: 'survivre', params: {}, parcours: 'ouverture',
+    coque: 'hornet',
   },
   {
     id: 'silence', image: 'c2-silence', accent: 'danger',
@@ -142,6 +173,7 @@ export const CAMPAGNE = [
     // réparer, recommencer à tenir.
     id: 'survie', image: 'c3-survie', accent: 'station',
     objectif: 'ramener', params: { valeur: 400 },
+    coque: 'scout',
   },
   {
     id: 'station', image: 'c4-station', accent: 'station',
@@ -149,14 +181,74 @@ export const CAMPAGNE = [
   },
   {
     // Les crédits de la communauté doivent quitter la station : trop de monde
-    // sait qu'ils y sont.
+    // sait qu'ils y sont. Première livraison — et première apparition du
+    // MULE, qu'on pilote avant de pouvoir se l'offrir.
     id: 'abri', image: 'c5-abri', accent: 'transport',
     objectif: 'livrer', params: {},
+    coque: 'mule',
   },
   {
-    // Un signal dans les débris. Quelqu'un savait que l'onde arrivait.
-    id: 'signal', image: 'c6-signal', accent: 'hot',
-    objectif: 'ramenerLoin', params: { distance: 2200 },
+    // LE CONVOI EST PILLÉ. L'adversaire entre en scène — pas une vague de
+    // drones anonymes, quelqu'un. C'est ce qui manquait le plus à
+    // l'histoire : un visage à l'adversité, une raison de revenir.
+    id: 'pille', image: 'c6-pille', accent: 'hostile',
+    objectif: 'recit', params: {},
+  },
+  {
+    // Le refuge n'a plus rien. Il faut aller chercher loin, là où personne
+    // n'est encore passé — et le SCOUT n'a ni la portée ni la coque. On
+    // prête le RANGER : 31 % de rayon en plus, 40 % de structure.
+    id: 'loin', image: 'c7-loin', accent: 'loot',
+    objectif: 'ramenerDeLoin', params: { distance: 2400, valeur: 900 },
+    coque: 'ranger',
+  },
+  {
+    // Le pirate revient, et cette fois le refuge est sur sa route. On tient,
+    // ou on perd tout. Première patrouille de l'histoire : jusqu'ici le mode
+    // GARDIAN n'était jamais joué, et ses deux coques restaient invisibles.
+    id: 'siege', image: 'c8-siege', accent: 'police',
+    objectif: 'tenir', params: { vagues: 3 },
+    coque: 'aegis',
+  },
+  {
+    // La traque se déroule PENDANT une expédition, et on doit pouvoir
+    // ABATTRE la cible. Mesuré : le canon n'apparaît qu'en patrouille, et le
+    // RAPTOR n'a que 55 de coque — l'y envoyer aurait donné une mission
+    // qu'on subit sans arme. C'est l'AEGIS qui traque.
+    id: 'traque', image: 'c9-traque', accent: 'police',
+    objectif: 'traquer', params: {},
+    coque: 'aegis',
+  },
+  {
+    // Le RAPTOR a sa mission à lui : une COURSE, le seul endroit où sa
+    // vitesse est un argument. Le mettre sur la traque n'aurait rien prouvé
+    // — la chasse se joue en expédition, sans canon et avec 55 de coque.
+    //
+    // Porter l'avertissement avant lui : c'est une course contre un pirate
+    // qui a de l'avance, pas un chronomètre de circuit.
+    id: 'devancer', image: 'c10-devancer', accent: 'course',
+    objectif: 'courirSous', params: { temps: 95 },
+    coque: 'raptor',
+  },
+  {
+    id: 'aveu', image: 'c11-aveu', accent: 'hot',
+    objectif: 'recit', params: {},
+  },
+  {
+    // Évacuer le refuge : tout ce qui reste, en un seul voyage. 560 de fret
+    // — mesuré, le MULE plafonne à 440, seul le MAMMOTH peut le prendre.
+    // La mission EXIGE la coque au lieu de simplement la proposer.
+    id: 'exode', image: 'c11-exode', accent: 'transport',
+    objectif: 'livrerLourd', params: { volume: 560 },
+    coque: 'mammoth',
+  },
+  {
+    // La dernière ligne : tenir assez longtemps pour que l'exode passe. Cinq
+    // vagues sans mourir — l'AEGIS y laisse sa coque, le TITAN en a 60 % de
+    // plus. Fin du premier arc.
+    id: 'rempart', image: 'c12-rempart', accent: 'police',
+    objectif: 'tenirLongtemps', params: { vagues: 5 },
+    coque: 'titan',
   },
 ];
 

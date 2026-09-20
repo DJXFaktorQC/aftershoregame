@@ -399,7 +399,7 @@ function demarrerMission(r) {
   // l'étape « convoi » renvoyait au garage réclamer 50 000 crédits, et la
   // campagne s'arrêtait net pour qui débute — celui-là même à qui elle est
   // destinée. Le prêt est rendu au retour.
-  const pret = game.preterCoque(r.lignee);
+  const pret = game.preterCoque(r.lignee, r.coque);
 
   const partie = {
     collecte: () => { ads.preload(AD_SLOT.TOW); game.startRun(); return true; },

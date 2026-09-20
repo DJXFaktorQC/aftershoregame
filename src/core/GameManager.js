@@ -207,11 +207,36 @@ export class GameManager {
    * commandes d'un MULE qu'il ne possède pas — et le garage afficherait un
    * vaisseau actif absent de sa flotte.
    *
+   * Une étape peut NOMMER la coque qu'elle veut faire piloter. C'est ce qui
+   * permet de prêter le MAMMOTH sur une livraison de 560 de fret — que le
+   * MULE ne peut pas prendre — ou le TITAN sur cinq vagues de patrouille.
+   * Sans ce nom, on ne prêtait que le vaisseau d'essai de chaque lignée, et
+   * la moitié de la flotte restait invisible.
+   *
+   * @param lignee  la lignée exigée par le mode, ou null
+   * @param voulue  la coque précise que l'étape demande, ou null
    * @returns la coque prêtée, ou null si le joueur en possédait déjà une.
    */
-  preterCoque(lignee) {
+  preterCoque(lignee, voulue = null) {
     this.pret = null;
     const d = this.save.data;
+
+    // Coque nommée par l'histoire : on la prête dès que le joueur ne la
+    // possède pas — même s'il a l'autre coque de la lignée. Le MULE ne
+    // remplace pas le MAMMOTH quand la mission exige sa soute.
+    if (voulue && SHIPS[voulue]) {
+      if (d.ownedShips.includes(voulue)) {
+        // Il l'a : on la met simplement aux commandes, sans rien prêter.
+        if (d.ship !== voulue) { d.ship = voulue; this.save.save(); }
+        return null;
+      }
+      this.pret = { coque: voulue, precedente: d.ship, lignee: SHIPS[voulue].lignee };
+      d.ship = voulue;
+      d.pret = { coque: voulue, precedente: this.pret.precedente };
+      this.save.save();
+      return voulue;
+    }
+
     // Collecte et chasse n'exigent aucune lignée : le SCOUT est gratuit et
     // toujours possédé. Rien à prêter.
     if (!lignee) return null;

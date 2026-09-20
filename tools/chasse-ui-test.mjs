@@ -54,6 +54,9 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await new Promise((r) => ws.addEventListener('open', r));
 await cmd('Runtime.enable');
+// Sans Page.enable, addScriptToEvaluateOnNewDocument est accepté puis ignoré
+// en silence — la sauvegarde ne serait jamais posée.
+await cmd('Page.enable');
 await cmd('Emulation.setDeviceMetricsOverride',
   { width: 420, height: 900, deviceScaleFactor: 1, mobile: true });
 await pause(2800);
@@ -73,11 +76,22 @@ console.log('le verrou de niveau');
 {
   // Un débutant n'a pas accès : on ne lance pas un novice aux trousses d'un
   // pillard. Sauvegarde neuve = niveau 1.
-  await ev(`(()=>{ localStorage.removeItem('voidhauler.save.v1'); })()`);
-  await ev('location.reload()');
-  await pause(3500);
-  await ev(`(()=>{ localStorage.removeItem('voidhauler.save.v1'); })()`);
-  await ev('location.reload()');
+  // La sauvegarde du débutant est posée AVANT que la page n'existe.
+  //
+  // Effacer puis recharger ne suffit pas : le jeu garde sa sauvegarde en
+  // mémoire et la réécrit au démarrage. Doubler l'effacement masquait le
+  // problème sans le régler — et il est réapparu dès que l'ordre des tests
+  // a changé.
+  await cmd('Page.addScriptToEvaluateOnNewDocument', {
+    source: `localStorage.setItem('voidhauler.save.v1', JSON.stringify({
+      version: 1, credits: 0, ship: 'scout', ownedShips: ['scout'],
+      xp: 0, introSeen: true,
+    }));`,
+  });
+  // `Page.reload` et non `location.reload()` : évalué par Runtime, le second
+  // rend la main avant que la page ne soit repartie, et la suite du test
+  // interrogeait un document vide.
+  await cmd('Page.reload', {});
   await pause(3500);
   await ev(`(()=>{const b=[...document.querySelectorAll('button')]
     .find(x=>/PASSER|SKIP/i.test(x.textContent)); if(b)b.click();})()`);

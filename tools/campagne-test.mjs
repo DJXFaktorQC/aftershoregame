@@ -13,8 +13,9 @@
  */
 import { CampagneSystem } from '../src/systems/CampagneSystem.js';
 import { SaveManager } from '../src/core/SaveManager.js';
-import { CAMPAGNE, OBJECTIFS, TOTAL_ETAPES } from '../src/config/campagne.js';
+import { CAMPAGNE, OBJECTIFS, TOTAL_ETAPES, LIGNEE_DU_MODE } from '../src/config/campagne.js';
 import { t } from '../src/config/i18n.js';
+import { SHIPS } from '../src/config/balance.js';
 
 if (typeof localStorage === 'undefined') {
   const m = new Map();
@@ -34,9 +35,14 @@ const verifier = (nom, ok, detail) => {
 
 const neuf = () => new CampagneSystem(new SaveManager());
 // Un bilan qui satisfait tout : sert à faire avancer la campagne vite.
+// Un bilan qui satisfait TOUT objectif : il doit porter chaque champ que
+// les objectifs savent lire. Un champ oublié ici bloque la campagne au
+// milieu, et le test accuse le code au lieu de son propre fixture.
 const parfait = {
   success: true, gross: 99999, maxDist: 99999, finished: true, time: 1,
   credits: 5000, integrite: 1, vagues: 99, dmg: {},
+  volume: 9999,      // livrerLourd
+  mort: false,       // tenirLongtemps
 };
 
 console.log('la structure');
@@ -147,7 +153,12 @@ console.log('\nelle survit à la fermeture');
 console.log('\nla fin est propre');
 {
   const c = neuf();
-  for (let i = 0; i < TOTAL_ETAPES + 2; i++) {
+  // Deux fois le nombre d'étapes, et non « +2 » : une étape de RÉCIT avance
+  // dès `lu()`, sans passer par `verifier()`. La marge fixe suffisait pour
+  // six étapes dont deux récits ; à treize étapes dont cinq récits, la
+  // boucle s'arrêtait avant la fin et accusait la campagne de ne pas se
+  // terminer.
+  for (let i = 0; i < TOTAL_ETAPES * 2; i++) {
     if (c.finie) break;
     const o = c.objectif();
     const r = c.lu();
@@ -225,6 +236,69 @@ console.log('\nles objectifs de course se valident');
   verifier('« survivre » accepte la course balayée',
     OBJECTIFS.survivre.verifier(balayee, {}) === true,
     'traverser suffit');
+}
+
+// --- l'histoire fait-elle piloter toute la flotte ? -------------------------
+// Huit vaisseaux, quatre lignées, deux par métier. L'histoire n'en faisait
+// piloter que trois : RANGER, RAPTOR, MAMMOTH et TITAN n'étaient jamais vus,
+// et le mode GARDIAN jamais joué. On ne vend pas un vaisseau à 120 000 ¤ que
+// le joueur n'a jamais tenu en main.
+console.log('\nla flotte entière passe entre les mains du joueur');
+{
+  const pilotes = new Set(CAMPAGNE.filter((e) => e.coque).map((e) => e.coque));
+  const jamais = Object.values(SHIPS).filter((s) => !pilotes.has(s.id));
+  verifier('les huit vaisseaux sont pilotés', jamais.length === 0,
+    jamais.length ? `JAMAIS : ${jamais.map((s) => s.name).join(', ')}`
+      : `${pilotes.size} coques`);
+
+  // Chaque coque nommée doit exister : une faute de frappe prêterait un
+  // vaisseau fantôme, et le mode refuserait de démarrer.
+  const fantomes = [...pilotes].filter((id) => !SHIPS[id]);
+  verifier('aucune coque fantôme', fantomes.length === 0,
+    fantomes.join(', ') || 'toutes connues');
+
+  // La coque doit appartenir à la lignée du mode, sinon le mode la refuse au
+  // démarrage et l'étape est injouable.
+  const horsLignee = CAMPAGNE.filter((e) => {
+    if (!e.coque || !SHIPS[e.coque]) return false;
+    const l = LIGNEE_DU_MODE[OBJECTIFS[e.objectif].mode];
+    return l && SHIPS[e.coque].lignee !== l;
+  });
+  verifier('chaque coque est de la lignée de son mode', horsLignee.length === 0,
+    horsLignee.map((e) => `${e.id}:${e.coque}`).join(', ') || 'toutes conformes');
+}
+
+// --- les cinq modes sont-ils joués ? ---------------------------------------
+console.log('\nles cinq métiers sont joués');
+{
+  const modes = new Set(CAMPAGNE.map((e) => OBJECTIFS[e.objectif].mode).filter(Boolean));
+  for (const m of ['collecte', 'course', 'convoi', 'gardian', 'chasse']) {
+    verifier(`« ${m} » a sa mission`, modes.has(m),
+      modes.has(m) ? 'présent' : 'JAMAIS JOUÉ dans l\'histoire');
+  }
+}
+
+// --- les objectifs sont-ils atteignables avec la coque prêtée ? -------------
+// Le piège de `finished` en petit : une étape qui demande plus que ne peut
+// la coque est impossible, et le joueur ne comprend pas pourquoi il échoue.
+console.log('\nchaque objectif est réalisable avec sa coque');
+{
+  for (const e of CAMPAGNE) {
+    const o = OBJECTIFS[e.objectif];
+    if (o.objectif === 'livrerLourd' || e.objectif === 'livrerLourd') {
+      const soute = SHIPS[e.coque].cargo;
+      verifier(`« ${e.id} » : ${SHIPS[e.coque].name} peut porter ${e.params.volume}`,
+        soute >= e.params.volume,
+        `soute ${soute} pour ${e.params.volume} demandés`);
+    }
+  }
+  // Et le seuil doit EXCLURE la coque d'essai : sinon la mission ne
+  // justifie pas le haut de gamme, et le prêt ne démontre rien.
+  const exode = CAMPAGNE.find((e) => e.objectif === 'livrerLourd');
+  if (exode) {
+    verifier('et le MULE ne le peut PAS', SHIPS.mule.cargo < exode.params.volume,
+      `MULE ${SHIPS.mule.cargo} < ${exode.params.volume} < MAMMOTH ${SHIPS.mammoth.cargo}`);
+  }
 }
 
 console.log();

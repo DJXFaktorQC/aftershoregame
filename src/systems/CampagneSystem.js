@@ -63,7 +63,15 @@ export class CampagneSystem {
     return {
       avance: false, mode,
       lignee: LIGNEE_DU_MODE[mode] || null,
-      parcours: (o && o.parcours) || null,
+      // `parcours` vient de l'étape en priorité : c'est elle qui décide, et
+      // l'objectif ne sert que de repli pour « survivre ».
+      parcours: e.parcours || (o && o.parcours) || null,
+      // La COQUE que l'étape veut faire piloter. Sans elle, l'histoire ne
+      // prêtait que le vaisseau d'essai de chaque lignée : RANGER, RAPTOR,
+      // MAMMOTH et TITAN n'étaient jamais vus, soit la moitié de la flotte.
+      // Une étape peut donc exiger le haut de gamme, sur une mission qui le
+      // justifie — 560 de fret, que seul le MAMMOTH peut prendre.
+      coque: e.coque || null,
     };
   }
 
