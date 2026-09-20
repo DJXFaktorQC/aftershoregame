@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, maximum-scale=1" />
+<meta name="theme-color" content="#04101f" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>AFTERSHORE</title>
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" href="./assets/icon-192.png" sizes="192x192" />
+<link rel="apple-touch-icon" href="./assets/icon-192.png" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+<div id="frame">
+  <canvas id="game"></canvas>
+
+  <div id="ui">
+
+    <!-- ================= HUD boutons ================= -->
+    <div id="game-controls" class="hidden">
+      <button id="btn-pause" class="icon-btn" aria-label="Pause">❙❙</button>
+      <div id="consumables"></div>
+      <!-- Canon de patrouille : visible en Gardian uniquement. Placé du côté
+           des consommables, donc à l'opposé du pouce qui pilote — un bouton
+           sous le pouce de pilotage se déclenche tout seul en manœuvrant. -->
+      <button id="btn-fire" class="fire-btn hidden" aria-label="Feu"></button>
+      <!-- Coupe-rayon : visible en expédition, là où le canon ne l'est pas.
+           Les deux occupent la même place, et jamais en même temps.
+           Le rayon est automatique — mais quand il happe une mine vers la
+           coque, il faut pouvoir couper l'alimentation. N'importe quel pilote
+           le ferait. -->
+      <div id="beam-module" class="beam-module hidden">
+        <span class="beam-label" data-i18n="hud.beam">RAYON TRACTEUR</span>
+        <span class="beam-timer" id="beam-timer"></span>
+        <button id="btn-beam" class="beam-btn" aria-label="Couper le rayon"></button>
+      </div>
+    </div>
+
+    <!-- ================= MENU ================= -->
+    <section id="screen-menu" class="screen">
+      <div class="stack">
+        <!-- Le logo porte déjà son vaisseau et son emblème : il tient lieu de
+             titre. Fond transparent, il se pose sur le décor animé du menu. -->
+        <!-- Trois calques superposés : l'image, ses hautes lumières qui
+             respirent, et un reflet qui balaie le métal. Les deux derniers
+             sont décoratifs et invisibles aux lecteurs d'écran. -->
+        <h1 class="logo">
+          <img src="./assets/brand/logo.webp" alt="AFTERSHORE">
+          <img class="glow" src="./assets/brand/logo.webp" alt="" aria-hidden="true">
+          <span class="sheen" aria-hidden="true"></span>
+        </h1>
+        <!-- Situe le monde en une ligne, juste sous le logo. Distinct de la
+             tagline, qui décrit la boucle de jeu. -->
+        <p class="subtitle" data-i18n="app.subtitle"></p>
+        <p class="tagline" data-i18n-html="app.tagline"></p>
+
+        <!-- Badge de niveau : la vraie carte de visite du joueur. Il ne
+             plafonne jamais, contrairement aux crédits. -->
+        <div class="level-badge" id="level-badge"></div>
+
+        <div class="credits-line"><span data-i18n="menu.credits">CRÉDITS</span>
+          <b id="menu-credits">0</b></div>
+
+        <button class="btn primary" id="btn-camp" data-i18n="menu.camp">HISTOIRE</button>
+        <button class="btn" id="btn-play" data-i18n="menu.play">LANCER L’EXPÉDITION</button>
+        <button class="btn" id="btn-garage" data-i18n="menu.garage">GARAGE</button>
+        <button class="btn" id="btn-gardian" data-i18n="menu.gardian">GARDIAN</button>
+        <button class="btn" id="btn-racing" data-i18n="menu.racing">RACING</button>
+        <button class="btn" id="btn-convoi" data-i18n="menu.convoi">CONVOI</button>
+        <button class="btn" id="btn-chasse" data-i18n="menu.chasse">AVIS DE RECHERCHE</button>
+        <div class="row">
+          <button class="btn small" id="btn-records" data-i18n="menu.records">RECORDS</button>
+          <button class="btn small" id="btn-settings" data-i18n="menu.settings">OPTIONS</button>
+        </div>
+
+        <div id="panel-records" class="panel hidden"></div>
+        <div id="panel-settings" class="panel hidden"></div>
+
+        <p class="footnote"><span data-i18n="app.proto"></span>
+          <span id="ship-line">SCOUT</span></p>
+        <p class="studio" data-i18n="app.studio"></p>
+      </div>
+    </section>
+
+    <!-- ================= GARAGE ================= -->
+    <section id="screen-garage" class="screen solid hidden">
+      <header class="bar">
+        <button class="icon-btn" id="btn-garage-back">←</button>
+        <h2 data-i18n="garage.title">GARAGE</h2>
+        <span class="credits-badge">¤ <b id="garage-credits">0</b></span>
+      </header>
+      <!-- Les quatre comptoirs. Remplis par Screens.renderGarage() pour que
+           les libellés suivent la langue choisie. -->
+      <nav class="gtabs" id="garage-tabs"></nav>
+      <div class="scroll" id="garage-body"></div>
+      <footer class="bar bottom">
+        <button class="btn primary wide" id="btn-garage-launch"
+                data-i18n="garage.launch">REPARTIR</button>
+      </footer>
+    </section>
+
+    <!-- ================= RÉSULTAT ================= -->
+    <section id="screen-result" class="screen solid hidden">
+      <div class="stack" id="result-body"></div>
+    </section>
+
+    <!-- ================= RACING ================= -->
+    <section id="screen-racing" class="screen solid hidden">
+      <header class="bar">
+        <button class="icon-btn" id="btn-racing-back">←</button>
+        <h2 data-i18n="racing.title">RACING LEAGUE</h2>
+        <span class="credits-badge">¤ <b id="racing-credits">0</b></span>
+      </header>
+      <div class="scroll" id="racing-body"></div>
+    </section>
+
+    <!-- ================= FICHE D UN VAISSEAU =================
+         Ouverte en cliquant une carte au concessionnaire. Elle existe parce
+         que ce clic ACHETAIT le vaisseau sans rien demander : un joueur
+         curieux perdait 40 000 credits pour avoir voulu regarder. -->
+    <section id="screen-sheet" class="screen solid hidden">
+      <div class="stack" id="sheet-body"></div>
+    </section>
+
+    <!-- ================= CAMPAGNE =================
+         L histoire, et ce qu elle demande. Le joueur avait dit ce qui
+         manquait : « il faut mettre du contexte, pourquoi je le cherche —
+         une histoire, des graphiques ». Les quatre modes deviennent le
+         vocabulaire d un recit. -->
+    <section id="screen-camp" class="screen solid hidden">
+      <div class="stack" id="camp-body"></div>
+    </section>
+
+    <!-- ================= AVIS DE RECHERCHE =================
+         La cible qu on traque. Le joueur avait nomme ce qui manquait au
+         jeu : « pas de pirate recherche qu on court apres ou qu on
+         cherche » — un objectif, pas une recolte. -->
+    <section id="screen-chasse" class="screen solid hidden">
+      <header class="bar">
+        <button class="icon-btn" id="btn-chasse-back">←</button>
+        <h2 data-i18n="chasse.title">AVIS DE RECHERCHE</h2>
+        <span class="credits-badge">¤ <b id="chasse-credits">0</b></span>
+      </header>
+      <div class="scroll" id="chasse-body"></div>
+    </section>
+
+    <!-- ================= CONVOI ================= -->
+    <section id="screen-convoi" class="screen solid hidden">
+      <header class="bar">
+        <button class="icon-btn" id="btn-convoi-back">←</button>
+        <h2 data-i18n="convoi.title">CONVOI</h2>
+        <span class="credits-badge">¤ <b id="convoi-credits">0</b></span>
+      </header>
+      <div class="scroll" id="convoi-body"></div>
+    </section>
+
+    <!-- ================= GARDIAN ================= -->
+    <section id="screen-gardian" class="screen solid hidden">
+      <header class="bar">
+        <button class="icon-btn" id="btn-gardian-back">←</button>
+        <h2 data-i18n="gardian.title">PATROUILLE GARDIAN</h2>
+      </header>
+      <div class="scroll" id="gardian-body"></div>
+    </section>
+
+    <!-- Décision entre deux vagues : rentrer avec son XP, ou tenter la
+         suivante. Écran plein et non un bandeau : c'est le moment de tension
+         du mode, il doit arrêter le joueur. -->
+    <section id="screen-gardian-choice" class="screen hidden">
+      <div class="stack" id="gardian-choice-body"></div>
+    </section>
+
+    <!-- ================= INTRO BD ================= -->
+    <section id="screen-intro" class="screen solid hidden"></section>
+
+    <!-- ================= LEÇON ================= -->
+    <section id="screen-lesson" class="screen hidden">
+      <div class="stack" id="lesson-body"></div>
+    </section>
+
+    <!-- ================= PANNE SÈCHE ================= -->
+    <section id="screen-stranded" class="screen solid hidden">
+      <div class="stack" id="stranded-body"></div>
+    </section>
+
+    <!-- ================= RETOUR (recharge solaire) ================= -->
+    <section id="screen-welcome" class="screen solid hidden">
+      <div class="stack" id="welcome-body"></div>
+    </section>
+
+    <!-- ================= PAUSE ================= -->
+    <section id="screen-pause" class="screen hidden">
+      <div class="stack">
+        <h2 class="title" data-i18n="pause.title">PAUSE</h2>
+
+        <div class="panel legend">
+          <h3 data-i18n="legend.title">LECTURE DE L’ÉCRAN</h3>
+          <div class="lg"><span class="sw loot"></span>
+            <span><b data-i18n="legend.loot">BUTIN</b> —
+              <span data-i18n="legend.lootDesc"></span></span></div>
+          <div class="lg"><span class="sw rock"></span>
+            <span><b data-i18n="legend.rock">ASTÉROÏDE</b> —
+              <span data-i18n="legend.rockDesc"></span></span></div>
+          <div class="lg"><span class="sw host"></span>
+            <span><b data-i18n="legend.host">HOSTILE</b> —
+              <span data-i18n="legend.hostDesc"></span></span></div>
+          <p class="legend-note" data-i18n="legend.note"></p>
+        </div>
+
+        <button class="btn primary" id="btn-resume" data-i18n="pause.resume">REPRENDRE</button>
+        <button class="btn danger" id="btn-abandon" data-i18n="pause.abandon">ABANDONNER LA RUN</button>
+        <p class="footnote" data-i18n="pause.note">Abandonner = cargo perdu.</p>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Emplacement publicitaire simulé (§26). Aux dimensions d'une bannière
+       AdMob adaptative pour juger ce qu'elle coûte en hauteur de jeu.
+       Volontairement identifié comme maquette : ce n'est pas une vraie
+       publicité et ça ne doit jamais pouvoir passer pour telle. -->
+  <div id="ad-slot" class="hidden" aria-hidden="true">
+    <span class="ad-tag" data-i18n="ad.tag">MAQUETTE</span>
+    <span class="ad-label" data-i18n="ad.label">ESPACE PUBLICITAIRE · 320 × 50</span>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

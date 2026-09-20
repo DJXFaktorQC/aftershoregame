@@ -1,0 +1,23 @@
+<body><script>
+const S = 512;
+const MARGE = 0.08;   // voir make-icon.mjs pour le pourquoi
+const im = new Image();
+im.onload = () => {
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const x = c.getContext('2d');
+  // fond : degrade radial legerement decentre vers le haut, comme le ciel du jeu
+  const g = x.createRadialGradient(S * 0.5, S * 0.42, S * 0.05, S * 0.5, S * 0.5, S * 0.72);
+  g.addColorStop(0, '#0d2547');
+  g.addColorStop(1, '#04101f');
+  x.fillStyle = g;
+  x.fillRect(0, 0, S, S);
+  // le logo remplit deja 99 % de son image source : on en reprend 92 % pour
+  // ecarter le halo diffus des bords, puis on pose avec la marge de securite.
+  const src = im.naturalWidth, zone = src * 0.92, off = (src - zone) / 2, m = S * MARGE;
+  x.drawImage(im, off, off, zone, zone, m, m, S - m * 2, S - m * 2);
+  window.PNG = c.toDataURL('image/png');
+  window.DONE = true;
+};
+im.src = '/archive/brand-src/logo-transparent-1254.png';
+</script></body>

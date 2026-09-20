@@ -1,0 +1,104 @@
+// Suivi de la campagne : où en est le joueur, et l'objectif est-il atteint ?
+//
+// Ce module ne connaît ni le rendu ni les modes. Il sait quelle étape est en
+// cours, ce qu'elle demande, et il lit le bilan que le mode lui tend. C'est
+// GameManager qui l'appelle à chaque fin de partie.
+//
+// La progression vit dans la sauvegarde (`campagne`), donc elle survit à la
+// fermeture du jeu — c'est tout l'intérêt d'une histoire longue.
+
+import { CAMPAGNE, OBJECTIFS, etape, TOTAL_ETAPES, LIGNEE_DU_MODE } from '../config/campagne.js';
+
+export class CampagneSystem {
+  constructor(save) {
+    this.save = save;
+    if (typeof save.data.campagne !== 'number') save.data.campagne = 0;
+    // Vrai entre la lecture du récit et le lancement du mode : le joueur a lu,
+    // il doit maintenant accomplir.
+    this.enCours = false;
+  }
+
+  /** Index de l'étape courante. */
+  get index() { return this.save.data.campagne || 0; }
+
+  /** L'étape courante, ou null si la campagne est terminée. */
+  get etape() { return etape(this.index); }
+
+  get finie() { return this.index >= TOTAL_ETAPES; }
+
+  /** Progression pour l'affichage : « étape 3 sur 6 ». */
+  get progression() {
+    return { fait: Math.min(this.index, TOTAL_ETAPES), total: TOTAL_ETAPES };
+  }
+
+  /** L'objectif de l'étape courante, tel qu'il se décrit au joueur. */
+  objectif() {
+    const e = this.etape;
+    if (!e) return null;
+    const o = OBJECTIFS[e.objectif];
+    if (!o) return null;
+    const [cle, params] = o.cle(e.params || {});
+    return { mode: o.mode, cle, params, id: e.objectif };
+  }
+
+  /**
+   * Le joueur a lu le récit : l'étape est engagée.
+   *
+   * Une étape de RÉCIT PUR se valide ici même — il n'y a rien à jouer, et
+   * faire attendre le joueur devant un bouton inerte serait absurde.
+   */
+  lu() {
+    const e = this.etape;
+    if (!e) return null;
+    const o = OBJECTIFS[e.objectif];
+    if (o && o.mode === null) {
+      this.avancer();
+      return { avance: true, suivante: this.etape };
+    }
+    this.enCours = true;
+    const mode = o ? o.mode : null;
+    // La lignée voyage avec le mode : c'est elle que l'histoire prête quand
+    // le joueur n'a pas la coque du métier. `parcours` dit QUELLE course —
+    // l'étape 1 demande la scène d'ouverture, pas le circuit du jour.
+    return {
+      avance: false, mode,
+      lignee: LIGNEE_DU_MODE[mode] || null,
+      parcours: (o && o.parcours) || null,
+    };
+  }
+
+  /**
+   * Un mode vient de se terminer : l'objectif est-il atteint ?
+   *
+   * @param mode  'course' | 'collecte' | 'convoi' | 'gardian' | 'chasse'
+   * @param bilan le rapport de fin du mode
+   * @returns { reussi, avance, etape } ou null si aucune étape n'attend ce mode
+   */
+  verifier(mode, bilan) {
+    const e = this.etape;
+    if (!e || !this.enCours) return null;
+    const o = OBJECTIFS[e.objectif];
+    if (!o || o.mode !== mode) return null;
+
+    const reussi = !!o.verifier(bilan || {}, e.params || {});
+    if (reussi) {
+      this.enCours = false;
+      this.avancer();
+    }
+    // Un échec ne recule JAMAIS : le joueur retente la même étape. Perdre du
+    // terrain sur une histoire est la punition qui fait fermer le jeu.
+    return { reussi, avance: reussi, etape: e };
+  }
+
+  avancer() {
+    this.save.data.campagne = this.index + 1;
+    this.save.save();
+  }
+
+  /** Recommencer la campagne depuis le début — pour les tests et les options. */
+  reinitialiser() {
+    this.save.data.campagne = 0;
+    this.enCours = false;
+    this.save.save();
+  }
+}

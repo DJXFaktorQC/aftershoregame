@@ -1,0 +1,93 @@
+{
+  // Thème visuel "rétro-gaming" (style borne d'arcade / CRT fin 90's - 2000)
+  "workbench.colorTheme": "Dark Modern",
+  "workbench.colorCustomizations": {
+    "[Dark Modern]": {
+      "editor.background": "#07152b",
+      "editor.foreground": "#d7f9ff",
+      "editorCursor.foreground": "#ffcc00",
+      "editorLineNumber.foreground": "#5279a8",
+      "editorLineNumber.activeForeground": "#ffcc00",
+      "editor.selectionBackground": "#008cffcc",
+      "editor.selectionForeground": "#ffffff",
+      "editor.lineHighlightBackground": "#102c50",
+      "editor.lineHighlightBorder": "#245889",
+      "editorIndentGuide.background1": "#17365d",
+      "editorWhitespace.foreground": "#245889",
+
+      "activityBar.background": "#10264a",
+      "activityBar.foreground": "#ffffff",
+      "activityBar.inactiveForeground": "#82a8d1",
+      "activityBarBadge.background": "#ff3b9d",
+      "activityBarBadge.foreground": "#ffffff",
+
+      "sideBar.background": "#0b1d3a",
+      "sideBar.foreground": "#d7f9ff",
+      "sideBar.border": "#245889",
+      "sideBarTitle.foreground": "#ffcc00",
+      "sideBarSectionHeader.background": "#16365d",
+
+      "statusBar.background": "#ffcc00",
+      "statusBar.foreground": "#07152b",
+      "statusBar.border": "#fff0a6",
+      "statusBar.debuggingBackground": "#ff3b9d",
+      "statusBar.debuggingForeground": "#ffffff",
+
+      "titleBar.activeBackground": "#245889",
+      "titleBar.activeForeground": "#ffffff",
+      "titleBar.inactiveBackground": "#16365d",
+      "titleBar.inactiveForeground": "#82a8d1",
+
+      "tab.activeBackground": "#07152b",
+      "tab.activeForeground": "#ffcc00",
+      "tab.activeBorderTop": "#ff3b9d",
+      "tab.inactiveBackground": "#10264a",
+      "tab.inactiveForeground": "#82a8d1",
+      "tab.border": "#245889",
+
+      "panel.background": "#061126",
+      "panel.border": "#245889",
+      "panelTitle.activeBorder": "#ff3b9d",
+      "panelTitle.activeForeground": "#ffcc00",
+
+      "terminal.background": "#020814",
+      "terminal.foreground": "#66ff66",
+      "terminal.ansiBlack": "#020814",
+      "terminal.ansiRed": "#ff4d6d",
+      "terminal.ansiGreen": "#66ff66",
+      "terminal.ansiYellow": "#ffcc00",
+      "terminal.ansiBlue": "#3399ff",
+      "terminal.ansiMagenta": "#ff3b9d",
+      "terminal.ansiCyan": "#00e5ff",
+      "terminal.ansiWhite": "#d7f9ff",
+      "terminalCursor.foreground": "#ffcc00",
+
+      "button.background": "#ff3b9d",
+      "button.foreground": "#ffffff",
+      "button.hoverBackground": "#ff70b8",
+
+      "focusBorder": "#ffcc00",
+      "widget.border": "#4d8bc4",
+      "input.background": "#07152b",
+      "input.foreground": "#d7f9ff",
+      "input.border": "#4d8bc4",
+
+      "scrollbarSlider.background": "#4d8bc488",
+      "scrollbarSlider.hoverBackground": "#ffcc00aa",
+      "scrollbarSlider.activeBackground": "#ff3b9dcc"
+    }
+  },
+
+  // Ambiance "borne d'arcade": police mono, curseur bloc, ligatures off
+  "editor.fontFamily": "'Cascadia Mono', 'Consolas', monospace",
+  "editor.cursorStyle": "block",
+  "editor.cursorBlinking": "phase",
+  "editor.fontLigatures": false,
+  "editor.bracketPairColorization.enabled": true,
+
+  "terminal.integrated.fontFamily": "'Cascadia Mono', 'Consolas', monospace",
+  "terminal.integrated.cursorStyle": "block",
+  "terminal.integrated.cursorBlinking": true,
+
+  "workbench.iconTheme": "vs-seti"
+}

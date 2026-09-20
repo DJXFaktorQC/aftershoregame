@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>GLB vers sprite</title>
+<style>
+  body { margin: 0; background: #04101f; color: #d7f9ff;
+         font: 12px "Courier New", monospace; padding: 16px; }
+  #out { display: flex; flex-wrap: wrap; gap: 16px; }
+  figure { margin: 0; text-align: center; }
+  canvas { background: #0b1d3a; border: 1px solid #16365d; display: block; }
+  figcaption { font-size: 10px; color: #7ea3cc; margin-top: 5px; }
+  #log { color: #ffcc00; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<div id="log">chargement…</div>
+<div id="out"></div>
+
+<!-- GLTFLoader importe « three » par son nom nu : sans cette carte, le
+     navigateur ne sait pas le résoudre et la page ne démarre pas. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "../node_modules/three/build/three.module.js",
+    "three/addons/": "../node_modules/three/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// Les modèles sont rendus en vue de dessus légèrement inclinée : c'est
+// l'angle du jeu, et il donne du volume sans perdre la silhouette.
+const SIZE = 256;
+const params = new URLSearchParams(location.search);
+const FILES = (params.get('files') || '').split(',').filter(Boolean);
+// Nombre d'orientations rendues. 16 suffit : à 48 px, l'œil ne distingue pas
+// les paliers de 22,5°, et le coût reste sous 3 Mo pour quinze épaves.
+const ANGLES = Number(params.get('angles') ?? 16);
+// Teintes optionnelles, une par fichier dans le meme ordre (vide = aucune).
+const TINTS = (params.get('tints') || '').split(',');
+
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
+
+// Éclairage doux avec une lumière d'appoint : sans elle, les faces opposées
+// deviennent des aplats noirs illisibles à petite taille.
+scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+const key = new THREE.DirectionalLight(0xfff4e0, 2.6);
+key.position.set(3, 6, 4);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x88ccff, 2.2);
+rim.position.set(-4, 2, -3);
+scene.add(rim);
+// Contre-jour venant du bas : sans lui, un objet sombre vu de dessus — une
+// voiture noire — reste une silhouette illisible.
+const under = new THREE.DirectionalLight(0xffffff, 1.2);
+under.position.set(0, -5, 2);
+scene.add(under);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: true,
+  // Sans cette option, Chrome vide le tampon juste après le tracé et
+  // toDataURL ne rend qu'une image transparente.
+  preserveDrawingBuffer: true,
+});
+renderer.setSize(SIZE, SIZE);
+renderer.setClearColor(0x000000, 0);   // fond transparent
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+// Le canvas doit appartenir au document : détaché, son contexte WebGL est
+// libéré par le navigateur sans fenêtre et le rendu se perd.
+renderer.domElement.style.display = 'none';
+document.body.appendChild(renderer.domElement);
+
+const loader = new GLTFLoader();
+const out = document.getElementById('out');
+const log = document.getElementById('log');
+const results = {};
+
+const load = (url) => new Promise((res, rej) =>
+  loader.load(url, (g) => res(g), undefined, rej));
+
+for (const file of FILES) {
+  try {
+    const gltf = await load('../assets/3d/' + file);
+    const model = gltf.scene;
+
+    // Recentrage et mise à l'échelle : les modèles arrivent avec des
+    // origines et des tailles arbitraires.
+    const box = new THREE.Box3().setFromObject(model);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    model.position.sub(center);
+
+    const group = new THREE.Group();
+    group.add(model);
+    scene.add(group);
+
+    // Vue de dessus franche, légèrement inclinée vers l'avant pour garder du
+    // volume. L'angle précédent montrait les objets de trois quarts arrière :
+    // une toilette y devenait méconnaissable.
+    const tilt = Number(params.get('tilt') ?? 0.42);
+    group.rotation.x = -Math.PI * tilt;
+
+    // Teinte optionnelle : le modèle de voiture est noir et blanc, et une
+    // masse sombre de 48 px ne dit rien. Repeindre les grandes surfaces
+    // sombres en rouge la rend lisible comme décapotable.
+    const teinte = TINTS[FILES.indexOf(file)] || null;
+    if (teinte) {
+      const cible = new THREE.Color(Number('0x' + teinte));
+      model.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        for (const m of [].concat(o.material)) {
+          if (!m.color) continue;
+          // Seules les surfaces sombres et désaturées sont repeintes : on
+          // garde les vitres, les phares et les détails clairs.
+          const hsl = m.color.getHSL({ h: 0, s: 0, l: 0 });
+          if (hsl.l < 0.45 && hsl.s < 0.3) m.color.copy(cible);
+        }
+      });
+    }
+
+    // Les modèles n'ont ni texture ni couleur marquée : sans contour, une
+    // toilette blanche sur fond clair disparaît. On double chaque maillage
+    // d'une coque sombre légèrement dilatée, dessinée par l'arrière.
+    const contours = [];
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      const shell = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({
+        color: 0x0a1626, side: THREE.BackSide,
+      }));
+      shell.position.copy(o.position);
+      shell.rotation.copy(o.rotation);
+      // Dilatation modérée : à 6 % un objet plat et large — une voiture vue de
+      // dessus — disparaissait sous son propre contour.
+      shell.scale.copy(o.scale).multiplyScalar(1.025);
+      o.parent.add(shell);
+      contours.push(shell);
+    });
+
+    // Cadrage à 90 % pour laisser la marge attendue par le jeu.
+    const extent = Math.max(size.x, size.y, size.z) * 0.62;
+    camera.left = -extent; camera.right = extent;
+    camera.top = extent; camera.bottom = -extent;
+    camera.position.set(0, 0, 10);
+    camera.lookAt(0, 0, 0);
+    camera.updateProjectionMatrix();
+
+    // Planche d'angles : le même objet vu sous N orientations, assemblées
+    // côte à côte. Le jeu choisit la case correspondant à sa rotation, ce qui
+    // donne un vrai volume qui tourne sans embarquer de moteur 3D.
+    const planche = document.createElement('canvas');
+    planche.width = SIZE * ANGLES;
+    planche.height = SIZE;
+    // Attaché au document comme le renderer : un canvas détaché voit son
+    // contenu vidé par le navigateur sans fenêtre, et toDataURL ne rend
+    // qu'une image transparente.
+    planche.style.display = 'none';
+    document.body.appendChild(planche);
+    const pctx = planche.getContext('2d', { willReadFrequently: false });
+
+    // Premier rendu jeté : le premier appel d'une scène compile les shaders et
+    // rend un cadre vide. Sans lui, les premières cases de la planche
+    // sortaient transparentes.
+    renderer.render(scene, camera);
+    await new Promise((r) => requestAnimationFrame(r));
+
+    for (let a = 0; a < ANGLES; a++) {
+      group.rotation.y = (a / ANGLES) * Math.PI * 2;
+      renderer.render(scene, camera);
+      pctx.drawImage(renderer.domElement, a * SIZE, 0);
+    }
+
+    const data = planche.toDataURL('image/png');
+    results[file] = data;
+
+    // Trace de diagnostic : sans elle, une image vide ne dit pas si le
+    // problème vient du modèle, du cadrage ou du contexte WebGL.
+    let meshes = 0;
+    model.traverse((o) => { if (o.isMesh) meshes++; });
+    console.log(`[sprite] ${file} : ${meshes} mesh(es), ${ANGLES} angles, `
+      + `cadre ${extent.toFixed(2)}, png ${data.length} octets`);
+
+    const fig = document.createElement('figure');
+    const img = new Image();
+    img.src = data;
+    img.style.width = (SIZE * ANGLES / 4) + 'px';
+    fig.appendChild(img);
+    const cap = document.createElement('figcaption');
+    cap.textContent = `${file} — ${ANGLES} angles`;
+    fig.appendChild(cap);
+    out.appendChild(fig);
+
+    for (const s of contours) s.parent?.remove(s);
+    scene.remove(group);
+  } catch (e) {
+    log.textContent = 'ERREUR sur ' + file + ' : ' + e.message;
+  }
+}
+
+window.SPRITES = results;
+// Drapeau explicite : le script de récupération attendait que SPRITES ait la
+// bonne longueur, mais l'objet existe dès le premier modèle — il lisait donc
+// des images encore en cours de production.
+window.SPRITES_DONE = true;
+log.textContent = `${Object.keys(results).length} modèle(s) rendu(s)`;
+</script>
+</body>
+</html>

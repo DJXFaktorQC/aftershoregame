@@ -1,0 +1,34 @@
+{
+  "name": "aftershore",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AFTERSHORE — prototype jouable (Phase 1)",
+  "author": "IF451 GAMES",
+  "scripts": {
+    "start": "node tools/serve.cjs",
+    "dev": "node tools/serve.cjs",
+    "test": "node tools/migration-test.mjs && node tools/deblocage-test.mjs && node tools/flotte-test.mjs && node tools/boot-test.mjs && node tools/runend-test.mjs && node tools/gardian-test.mjs && node tools/radar-test.mjs && node tools/salve-test.mjs && node tools/hud-test.mjs && node tools/stick-test.mjs && node tools/xp-test.mjs && node tools/rayon-mines-test.mjs && node tools/depart-test.mjs && node tools/freinage-test.mjs && node tools/race-test.mjs && node tools/race-bareme-test.mjs && node tools/hud-modes-test.mjs && node tools/campagne-test.mjs && node tools/sauvegarde-cles-test.mjs && node tools/pret-coque-test.mjs && node tools/ouverture-test.mjs && node tools/chasse-test.mjs && node tools/chasse-jeu-test.mjs && node tools/convoi-test.mjs && node tools/convoi-jeu-test.mjs && node tools/kaboom-test.mjs && node tools/nebuleuse-test.mjs && node tools/smoke-test.mjs 16 240",
+    "balance": "node tools/smoke-test.mjs 24 240",
+    "itch": "node tools/build-itch.mjs && node tools/itch-test.mjs && node tools/itch-adblock.mjs",
+    "web:build": "node tools/build-web.mjs",
+    "deploy": "node tools/build-web.mjs && node tools/adblock-test.mjs && node tools/seo-test.mjs && node tools/i18n-test.mjs && node tools/devtools-test.mjs && node tools/deploy.mjs",
+    "music": "node tools/build-music.mjs",
+    "icons": "node tools/make-icons.mjs",
+    "app:build": "node tools/build-app.mjs && npx cap sync android && node tools/android-icons.mjs",
+    "app:apk": "npm run app:build && cd android && gradlew.bat assembleDebug",
+    "app:install": "adb install -r android/app/build/outputs/apk/debug/app-debug.apk",
+    "device": "node tools/connect-device.mjs",
+    "test:ui": "node tools/chasse-ui-test.mjs && node tools/fiche-vaisseau-test.mjs && node tools/convoi-ui-test.mjs && node tools/cote-manette-test.mjs && node tools/bulles-shot.mjs && node tools/coupe-rayon-ui.mjs && node tools/zoom-test.mjs && node tools/gardian-jeu-test.mjs && node tools/canon-test.mjs && node tools/intro-test.mjs && node tools/loop-test.mjs logo && node tools/loop-test.mjs ships && node tools/menu-music-test.mjs && node tools/couture-test.mjs && node tools/ciel-shot.mjs && node tools/pret-ui-test.mjs && node tools/ouverture-shot.mjs && node tools/recit-shot.mjs && node tools/garage-shot.mjs",
+    "app:apk:nopub": "node tools/set-ads-mode.mjs off && npm run app:build && cd android && gradlew.bat assembleDebug && cd .. && node tools/set-ads-mode.mjs test"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^6.2.0",
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/cli": "^6.2.1",
+    "@capacitor/core": "^6.2.1"
+  },
+  "devDependencies": {
+    "three": "^0.185.1"
+  }
+}

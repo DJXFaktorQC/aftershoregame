@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>AFTERSHORE — labo de sprites</title>
+<style>
+  body { margin: 0; background: #04101f; color: #d7f9ff;
+         font: 13px "Courier New", monospace; padding: 20px; }
+  h1 { font-size: 15px; letter-spacing: .2em; color: #ffcc00; }
+  p { color: #7ea3cc; line-height: 1.6; max-width: 720px; }
+  .row { display: flex; gap: 26px; align-items: flex-end; flex-wrap: wrap;
+         margin: 26px 0; padding: 18px; border: 1px solid #1c4570;
+         background: rgba(7,21,43,.5); }
+  .cell { text-align: center; }
+  canvas { display: block; background: #061527; border: 1px solid #16365d; }
+  .lbl { font-size: 10px; color: #5279a8; margin-top: 6px; letter-spacing: .1em; }
+  .note { color: #ffcc00; }
+</style>
+</head>
+<body>
+<h1>LABO DE SPRITES</h1>
+<p>Comparaison à la <span class="note">taille réelle du jeu</span>. Une épave
+moyenne fait 15 unités de rayon, soit 30 px de large à l'écran. C'est la seule
+taille qui compte pour juger — le reste est un agrandissement de confort.</p>
+
+<div class="row" id="row"></div>
+
+<p>Rendu à ×1, ×2 et ×4. Si une forme n'est pas reconnaissable à ×1, elle ne le
+sera pas en jeu.</p>
+
+<script type="module">
+import { drawDebris } from '../src/render/shapes.js';
+
+const SHAPES = ['toilet', 'sat', 'pod', 'crate', 'engine', 'panel', 'drone'];
+const row = document.getElementById('row');
+
+for (const shape of SHAPES) {
+  for (const scale of [1, 2, 4]) {
+    const r = 15;
+    const size = Math.ceil(r * 2.6 * scale);
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.translate(size / 2, size / 2);
+    ctx.scale(scale, scale);
+    drawDebris(ctx, {
+      x: 0, y: 0, r, rot: 0, color: '#49e8ff', tier: 2,
+      shape, beamed: 0,
+    }, true);
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.appendChild(c);
+    const lbl = document.createElement('div');
+    lbl.className = 'lbl';
+    lbl.textContent = `${shape} ×${scale}`;
+    cell.appendChild(lbl);
+    row.appendChild(cell);
+  }
+}
+</script>
+</body>
+</html>

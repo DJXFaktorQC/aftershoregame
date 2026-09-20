@@ -1,0 +1,40 @@
+{
+  "tracks": [
+    {
+      "src": "drifting-through-static.mp3",
+      "name": "Drifting Through Static",
+      "head": 2.6,
+      "duration": 249.8
+    },
+    {
+      "src": "glacial-starway.mp3",
+      "name": "Glacial Starway",
+      "head": 3.65,
+      "duration": 214
+    },
+    {
+      "src": "neon-horizon.mp3",
+      "name": "Neon Horizon",
+      "head": 1.1,
+      "duration": 204.5
+    },
+    {
+      "src": "retro-drift-corridor.mp3",
+      "name": "Retro Drift Corridor",
+      "head": 5.4,
+      "duration": 194.2
+    },
+    {
+      "src": "weightless-drift.mp3",
+      "name": "Weightless Drift",
+      "head": 2.95,
+      "duration": 299.9
+    },
+    {
+      "src": "void-hauler-1.mp3",
+      "name": "void-hauler-1",
+      "head": 0.85,
+      "duration": 301
+    }
+  ]
+}

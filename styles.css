@@ -1,0 +1,1602 @@
+/* AFTERSHORE — interface rétro SF (§20, §21) */
+
+:root {
+  --bg: #04101f;
+  --panel: rgba(7, 21, 43, 0.92);
+  --ink: #d7f9ff;
+  --dim: #5279a8;
+  --accent: #ffcc00;
+  --hot: #ff3b9d;
+  --blue: #3399ff;
+  --cyan: #49e8ff;
+  --green: #66ff66;
+  --danger: #ff4d6d;
+  --mono: "Courier New", ui-monospace, monospace;
+
+  /* Encoches, barre d'état, barre de gestes (S25 & co). Lues aussi en JS
+     pour décaler le HUD dessiné sur le canvas. */
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%;
+  background: #010508;
+  color: var(--ink);
+  font-family: var(--mono);
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#frame {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  max-width: min(100vw, calc(100vh * 0.52));
+  background: var(--bg);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #16365d, 0 0 60px rgba(51, 153, 255, 0.14);
+}
+
+/* Hauteur réservée à la bannière. 0 par défaut : le jeu occupe tout. */
+#frame { --ad-h: 0px; }
+#frame.with-ad { --ad-h: 50px; }
+
+#game {
+  display: block;
+  width: 100%;
+  /* Le canvas rétrécit vraiment : c'est tout l'intérêt de la maquette, voir
+     ce que la bannière coûte en surface de jeu. Le ResizeObserver relance
+     resize(), qui réajuste le zoom de la caméra. */
+  height: calc(100% - var(--ad-h));
+  touch-action: none;
+}
+
+#ad-slot {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: calc(var(--ad-h) + var(--sab));
+  padding-bottom: var(--sab);
+  z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  gap: 10px;
+  background: #0d0f14;
+  border-top: 1px solid #2a2f3a;
+  color: #6b7280;
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.14em;
+}
+.ad-tag {
+  border: 1px dashed #4b5563;
+  padding: 3px 6px;
+  font-size: 8px;
+  letter-spacing: 0.18em;
+}
+.ad-label { font-size: 9px; }
+
+/* Léger effet CRT, posé sur le jeu et sous l'interface.
+   PAS de mix-blend-mode : il promeut le canvas en couche composite GPU, qui
+   se retrouve alors dessinée PAR-DESSUS les écrans opaques (station et
+   étoiles visibles à travers le garage). Une simple alpha donne le même
+   rendu sans le bug de compositing. */
+#frame::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  bottom: var(--ad-h);          /* les scanlines n'habillent pas la bannière */
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom, rgba(190, 230, 255, 0.05) 0 1px, transparent 1px 3px);
+  z-index: 10;
+}
+
+/* L'interface s'arrête au-dessus de la bannière : boutons et écrans ne
+   doivent jamais passer dessous. */
+#ui {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: var(--ad-h);
+  pointer-events: none; z-index: 20; isolation: isolate;
+}
+
+/* ------------------------------ boutons ---------------------------------- */
+.btn {
+  pointer-events: auto;
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid #245889;
+  background: rgba(16, 38, 74, 0.85);
+  color: var(--ink);
+  font: 700 14px/1 var(--mono);
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  transition: transform 0.06s, background 0.12s, border-color 0.12s;
+}
+.btn:active { transform: translateY(2px); background: #16365d; }
+.btn.primary { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 18px rgba(255, 204, 0, 0.18) inset; }
+.btn.danger { border-color: var(--danger); color: var(--danger); }
+.btn.small { padding: 10px 8px; font-size: 11px; }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn.wide { width: 100%; }
+
+.icon-btn {
+  pointer-events: auto;
+  width: 42px; height: 42px;
+  border: 1px solid #245889;
+  background: rgba(7, 21, 43, 0.8);
+  color: var(--ink);
+  font: 700 15px/1 var(--mono);
+  cursor: pointer;
+}
+.icon-btn:active { background: #16365d; }
+
+.row { display: flex; gap: 8px; width: 100%; }
+.row > * { flex: 1; }
+
+/* ------------------------------ écrans ----------------------------------- */
+.screen {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: linear-gradient(180deg, rgba(4, 16, 31, 0.94), rgba(2, 8, 15, 0.97));
+  display: flex;
+  flex-direction: column;
+  z-index: 30;
+  animation: fade 0.18s ease-out;
+}
+
+/* Écrans denses en texte : fond opaque, sinon la station et les étoiles
+   passent derrière les libellés et tuent le contraste (§20). Le menu, lui,
+   reste translucide — il est aéré et le décor animé lui va bien. */
+.screen.solid {
+  background: linear-gradient(180deg, #061527 0%, #04101f 45%, #02080f 100%);
+}
+
+/* --- décor du garage ------------------------------------------------------
+   Le hangar est posé derrière le contenu, pas dans le flux : il reste immobile
+   pendant qu'on fait défiler les panneaux, comme une fenêtre sur l'atelier.
+   Un voile sombre par-dessus garde le texte lisible — c'est la raison d'être
+   du fond opaque de `.screen.solid`, et on ne peut pas simplement l'enlever. */
+/* PAS de `position: relative` ici : `.screen` est déjà `position: absolute`,
+   et le redéclarer relatif lui faisait perdre son ancrage — l'écran prenait
+   alors la hauteur de son contenu (2177 px au lieu de 749) et le garage ne
+   défilait plus. L'absolu sert déjà de référence au décor. */
+#screen-garage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(4, 16, 31, 0.62) 0%, rgba(4, 16, 31, 0.50) 40%,
+                    rgba(2, 8, 15, 0.78) 100%),
+    url("./assets/bg/garage.webp") center / cover no-repeat;
+  pointer-events: none;
+}
+/* Le contenu passe au-dessus du décor. `z-index` seul suffit : ajouter
+   `position: relative` sur les enfants flex cassait le calcul de hauteur de
+   la zone défilante, qui prenait alors toute la hauteur du contenu — le
+   garage ne défilait plus. Le décor, lui, est déjà positionné en absolu. */
+#screen-garage > * { z-index: 1; }
+#screen-garage::before { z-index: 0; }
+/* Decor du quai de fret. Meme traitement que le garage : l image reste
+   immobile derriere le contenu qui defile, sous un voile sombre qui garde le
+   texte lisible. */
+#screen-convoi::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(4, 16, 31, 0.66) 0%, rgba(4, 16, 31, 0.54) 40%,
+                    rgba(2, 8, 15, 0.82) 100%),
+    url("./assets/bg/quai.webp") center / cover no-repeat;
+  pointer-events: none;
+  z-index: 0;
+}
+#screen-convoi > * { z-index: 1; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.hidden { display: none !important; }
+
+.stack {
+  margin: auto;
+  padding: calc(22px + var(--sat)) 22px calc(22px + var(--sab));
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  overflow-y: auto;
+  max-height: 100%;
+}
+
+/* Le logo est une image en vraie transparence : elle porte le titre, le
+   vaisseau et l'emblème. En vh pour qu'elle rétrécisse sur un petit écran
+   plutôt que de pousser les boutons hors du cadre.
+
+   Il est vivant, sans être une animation dessinée : une copie de l'image est
+   superposée en « screen » et ne laisse passer que ses hautes lumières —
+   halo, néons, réacteurs. Faire respirer cette seule couche allume les zones
+   lumineuses sans toucher au métal. Un reflet oblique balaie par-dessus.
+
+   Le conteneur épouse l'image : les calques se posent dessus en `inset: 0`
+   et restent alignés quelle que soit la taille rendue. */
+.logo {
+  line-height: 0;
+  position: relative;
+  width: min(94%, 380px);
+  max-height: 38vh;
+  margin: -10px auto -4px;
+}
+.logo > img:first-child {
+  display: block;
+  width: 100%;
+  max-height: 38vh;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 28px rgba(73, 232, 255, 0.25));
+}
+
+/* Couche des lumières : la même image, poussée en contraste pour ne garder
+   que ce qui brille. Elle couvre exactement le conteneur, donc l'image. */
+.logo .glow {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: brightness(1.75) contrast(2.6) saturate(1.5) blur(1.5px);
+  opacity: 0.5;
+  animation: logoPulse 3s ease-in-out infinite;
+}
+@keyframes logoPulse {
+  0%, 100% { opacity: 0.28; filter: brightness(1.55) contrast(2.4) saturate(1.4) blur(1.5px); }
+  50%      { opacity: 0.62; filter: brightness(2.05) contrast(2.8) saturate(1.7) blur(2.4px); }
+}
+
+/* Reflet qui traverse lentement le métal. Masqué par le logo lui-même, il ne
+   déborde donc jamais du contour — c'est ce qui le distingue d'une simple
+   bande blanche posée sur l'écran. */
+.logo .sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.30) 47%,
+    rgba(180, 235, 255, 0.42) 50%,
+    rgba(255, 255, 255, 0.30) 53%,
+    transparent 62%);
+  background-size: 260% 100%;
+  mix-blend-mode: screen;
+  /* Découpé à la silhouette du logo : sans ce masque, le reflet serait une
+     bande blanche traversant un rectangle invisible. */
+  -webkit-mask: url("./assets/brand/logo.webp") center / contain no-repeat;
+  mask: url("./assets/brand/logo.webp") center / contain no-repeat;
+  /* Linéaire, pas « ease-in-out » : une accélération au départ et un
+     freinage à l'arrivée créaient une saccade au moment où le reflet
+     traversait réellement le logo (mesuré à 7,6× l'écart moyen). */
+  animation: logoSheen 9s linear infinite;
+}
+/* Le déplacement s'étale sur tout le cycle, à vitesse constante. La discrétion
+   vient de l'opacité, pas d'une pause : le reflet s'éteint hors du métal et
+   ne se rallume qu'en le traversant. Ainsi le raccord fin -> début se fait
+   sur une couche invisible, sans aucun saut possible. */
+@keyframes logoSheen {
+  0%   { background-position: 175% 0; opacity: 0; }
+  22%  { opacity: 0; }
+  38%  { opacity: 0.85; }
+  62%  { opacity: 0.85; }
+  78%  { opacity: 0; }
+  100% { background-position: -85% 0; opacity: 0; }
+}
+
+/* Respect des préférences système : certains joueurs coupent les animations,
+   et un logo qui pulse en continu est exactement ce qu'ils veulent éviter. */
+@media (prefers-reduced-motion: reduce) {
+  .logo .glow, .logo .sheen { animation: none; }
+  .logo .glow { opacity: 0.4; }
+}
+
+.title { font-size: 22px; letter-spacing: 0.2em; color: var(--accent); text-align: center; }
+.title.fail { color: var(--danger); text-shadow: 0 0 20px rgba(255, 77, 109, 0.4); }
+.title.win { color: var(--green); text-shadow: 0 0 20px rgba(102, 255, 102, 0.35); }
+
+/* Sous-titre du logo : il situe le monde. Lettrage large et espacé pour se
+   lire comme une signature, pas comme une phrase de plus. */
+.subtitle {
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 0.3em; text-align: center;
+  /* Pleine opacité avec le gras : à 0.78 le trait épaissi paraissait sale
+     plutôt qu'affirmé. */
+  color: var(--accent);
+  margin: -2px 0 6px;
+}
+.tagline { font-size: 11px; line-height: 1.7; color: var(--dim); text-align: center; letter-spacing: 0.08em; }
+.footnote { font-size: 9px; color: #33527a; letter-spacing: 0.16em; text-align: center; margin-top: 4px; }
+
+.credits-line { font-size: 11px; color: var(--dim); letter-spacing: 0.18em; margin: 6px 0; }
+.credits-line b { color: var(--accent); font-size: 15px; }
+
+/* ------------------------------ panneaux --------------------------------- */
+.panel {
+  width: 100%;
+  border: 1px solid #1c4570;
+  background: var(--panel);
+  padding: 12px;
+  font-size: 11px;
+  color: var(--dim);
+}
+.panel h3 { font-size: 10px; letter-spacing: 0.2em; color: var(--cyan); margin-bottom: 8px; }
+.kv { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dotted #16365d; }
+.kv:last-child { border-bottom: 0; }
+.kv b { color: var(--ink); font-weight: 700; }
+
+.toggle { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
+.toggle button {
+  pointer-events: auto;
+  border: 1px solid #245889; background: transparent; color: var(--dim);
+  font: 700 10px var(--mono); padding: 6px 12px; letter-spacing: 0.14em; cursor: pointer;
+}
+.toggle button.on { color: var(--green); border-color: var(--green); }
+
+/* Sélecteur de langue : deux drapeaux côte à côte, l'actif mis en avant. */
+.flags { display: flex; gap: 7px; }
+.flag-btn {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 6px;
+  border: 1px solid #245889; background: transparent;
+  padding: 5px 9px 5px 6px; cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, opacity 0.12s;
+  opacity: 0.42;
+}
+.flag-btn svg { display: block; width: 22px; height: 15px; border: 1px solid rgba(0, 0, 0, 0.45); }
+.flag-btn span { font: 700 10px var(--mono); letter-spacing: 0.12em; color: var(--dim); }
+.flag-btn:active { background: #16365d; }
+/* .flags en préfixe : sinon `.toggle button.on` (plus spécifique) impose
+   sa bordure verte de bouton ON/OFF au drapeau actif. */
+.flags .flag-btn.on {
+  opacity: 1;
+  border-color: var(--accent);
+  background: rgba(255, 204, 0, 0.1);
+  color: var(--accent);
+}
+.flags .flag-btn.on span { color: var(--accent); }
+
+/* ------------------------------ garage ----------------------------------- */
+.bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: calc(12px + var(--sat)) 12px 12px;
+  border-bottom: 1px solid #16365d;
+}
+.bar.bottom {
+  border-bottom: 0; border-top: 1px solid #16365d;
+  padding: 12px 12px calc(12px + var(--sab));
+}
+.bar h2 { flex: 1; font-size: 14px; letter-spacing: 0.24em; color: var(--cyan); }
+.credits-badge { font-size: 12px; color: var(--dim); letter-spacing: 0.1em; }
+.credits-badge b { color: var(--accent); }
+
+.scroll { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 16px; }
+.section-title { font-size: 10px; letter-spacing: 0.24em; color: var(--cyan); margin-bottom: 8px; }
+
+/* Empilement standard des lignes d'achat (améliorations, modules, matériel).
+   Était répété en style inline sur quatre blocs du garage. */
+.stack-rows { display: flex; flex-direction: column; gap: 8px; }
+
+/* Les quatre comptoirs du garage. Barre fixe sous l'en-tête : elle ne défile
+   pas avec le contenu, on peut changer de rayon depuis n'importe où.
+   Traitée comme une console de bord — pas comme des onglets de navigateur. */
+.gtabs {
+  position: relative;
+  display: flex; flex: none;
+  border-bottom: 1px solid #16365d;
+  /* Dégradé descendant : la barre s'ancre sous l'en-tête au lieu de flotter. */
+  background: linear-gradient(180deg, rgba(9, 27, 52, 0.94), rgba(4, 16, 31, 0.82));
+}
+/* Filet lumineux le long de l'arête basse — la même signature que les jauges. */
+.gtabs::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 204, 0, 0.5), transparent);
+  pointer-events: none;
+}
+.gtabs .gtab {
+  pointer-events: auto;
+  flex: 1; position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 9px 2px 8px;
+  background: none; border: 0;
+  font-family: inherit; font-size: 8px; letter-spacing: 0.1em;
+  /* Plus clair que --dim : les quatre destinations doivent se lire d'un coup
+     d'œil, sinon la barre force à ouvrir les onglets pour savoir où aller. */
+  color: #8d9bb0; cursor: pointer;
+  transition: color 0.18s ease;
+}
+.gtabs .gtab svg { width: 19px; height: 19px; display: block; }
+/* Séparateurs entre comptoirs : de courts traits verticaux, pas des bordures
+   pleine hauteur qui découperaient la barre en quatre boîtes. */
+.gtabs .gtab + .gtab::before {
+  content: ''; position: absolute; left: 0; top: 22%; bottom: 22%;
+  width: 1px; background: #143254;
+}
+/* Comptoir ouvert : il s'allume et son fond se creuse légèrement. Jaune —
+   la couleur des crédits et du bouton REPARTIR : dans le garage, on dépense.
+   Elle tranche aussi sur le bleu du décor mieux que le cyan, qui s'y fondait. */
+.gtabs .gtab.on {
+  color: var(--accent);
+  background: linear-gradient(180deg, rgba(255, 204, 0, 0.13), transparent 78%);
+}
+.gtabs .gtab.on svg {
+  filter: drop-shadow(0 0 5px rgba(255, 204, 0, 0.6));
+}
+/* Curseur sous l'onglet actif. Il naît au centre et s'ouvre : le comptoir
+   s'allume au lieu d'apparaître d'un coup. */
+.gtabs .gtab.on::after {
+  content: ''; position: absolute; left: 18%; right: 18%; bottom: -1px; height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(255, 204, 0, 0.85);
+  animation: tabslide 0.24s ease-out;
+}
+@keyframes tabslide {
+  from { left: 48%; right: 48%; opacity: 0.4; }
+  to   { left: 18%; right: 18%; opacity: 1; }
+}
+/* Pastille d'alerte : réservoir bas ou coque abîmée. Sans elle, l'onglet
+   fermé masquerait le problème au lieu de le signaler. Posée sur l'icône,
+   comme une diode témoin. Rose et non rouge : sur un onglet jaune allumé, le
+   rouge se confondait avec le halo. */
+.gtabs .gtab .dot {
+  position: absolute; top: 6px; left: 50%; margin-left: 6px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--hot);
+  box-shadow: 0 0 6px var(--hot);
+  animation: dotpulse 1.5s ease-in-out infinite;
+}
+@keyframes dotpulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.3; transform: scale(0.72); }
+}
+/* Le survol n'existe pas au doigt, mais la barre sert aussi au clavier et à
+   la souris pendant le développement. */
+@media (hover: hover) {
+  .gtabs .gtab:not(.on):hover { color: #d8c98a; }
+}
+
+/* Marge haute réservée au nez des vaisseaux, qui déborde de sa carte. Le
+   garage défile dans un conteneur `overflow-y: auto` : sans cet espace, le
+   dépassement serait rogné net au lieu de sortir du cadre. */
+/* Carrousel de la concession.
+   En colonnes partagées, trois vaisseaux tenaient déjà juste ; à six, chaque
+   carte devenait illisible. Le défilement horizontal donne à chacune une
+   largeur fixe et confortable, et l'accrochage garde toujours une carte
+   entière à l'écran plutôt qu'une moitié.
+   La marge haute réserve la place du nez qui déborde du cadre. */
+.ships {
+  display: flex;
+  gap: 10px;
+  padding: 44px 2px 6px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  /* Le doigt doit pouvoir faire glisser : sans ça, `touch-action: none` sur
+     le corps de la page bloque le geste. */
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.ships::-webkit-scrollbar { display: none; }
+/* Position dans la flotte : le vaisseau actif est doré, les autres ternes.
+   Dit combien il reste de coques à faire défiler, ce que le simple
+   débordement de la carte voisine ne montre pas. */
+.ships-dots {
+  display: flex; justify-content: center; gap: 6px;
+  margin: 2px 0 8px;
+}
+.ships-dots i {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: #245889;
+}
+.ships-dots i.on { background: var(--accent); }
+
+/* Vaisseau verrouillé par le niveau : le prix ne suffit pas, il faut avoir
+   joué. Le libellé passe en cyan — la couleur de l'XP — pour dire d'où
+   viendra le déblocage, et non des crédits. */
+.ship-card.lvlock .c { color: var(--cyan); }
+.ship-card.lvlock .pic { filter: grayscale(0.55) brightness(0.72); }
+.ship-card {
+  pointer-events: auto;
+  /* Largeur fixe : la carte ne rétrécit plus quand la flotte s'agrandit.
+     45 % laisse voir un morceau de la suivante, ce qui indique qu'on peut
+     faire glisser — sans ça, rien ne dit qu'il y a d'autres vaisseaux. */
+  flex: 0 0 45%;
+  min-width: 132px;
+  scroll-snap-align: center;
+  border: 1px solid #245889; background: rgba(11, 27, 52, 0.78);
+  padding: 10px 8px; text-align: center; cursor: pointer;
+  /* Le portrait est positionné par rapport à sa carte. */
+  position: relative;
+}
+/* Portrait du vaisseau, en tête de carte : les trois silhouettes se lisent
+   d'un coup d'œil là où trois blocs de texte se ressemblaient.
+   Le fond est transparent : le nez sort du cadre par le haut, ce qui donne
+   du relief et fait exister le vaisseau au-delà de sa vignette. La marge de
+   `.ships` réserve la place, sinon le conteneur défilant le rognerait. */
+.ship-card .pic {
+  display: block;
+  position: relative;
+  width: 108%;
+  aspect-ratio: 1;
+  /* Décalé vers le haut : c'est le dépassement qui crée l'effet, pas la
+     taille. Le léger débordement latéral suffit — plus large, le vaisseau
+     mordait sur les cartes voisines. La marge basse laisse respirer le nom,
+     que le fuselage recouvrait. */
+  margin: -46px -4% -2px;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.6));
+  transition: filter 0.18s, transform 0.18s;
+}
+.ship-card .pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Néons, bandes orange et réacteurs qui respirent — même principe que le
+   logo : une copie de l'image poussée en contraste ne laisse passer que ce
+   qui brille, et seule cette couche est animée. Le fuselage reste stable. */
+.ship-card .pic .lit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: brightness(1.7) contrast(2.8) saturate(1.6);
+  opacity: 0.34;
+  animation: shipLights 4s ease-in-out infinite;
+}
+@keyframes shipLights {
+  0%, 100% { opacity: 0.20; filter: brightness(1.5) contrast(2.6) saturate(1.5); }
+  50%      { opacity: 0.52; filter: brightness(1.95) contrast(3) saturate(1.75); }
+}
+
+/* Chaque LIGNÉE a son propre pouls, et chaque vaisseau son propre décalage.
+   Synchronisées, les huit cartes clignotaient ensemble comme une enseigne.
+
+   Le rythme dit le métier avant même qu'on lise le nom :
+     collecte   — calme et régulier, un vaisseau de travail
+     course     — rapide et nerveux, tout est tendu
+     transport  — lent et lourd, une masse qui respire
+     police     — le gyrophare, alterné et net
+
+   Les périodes sont harmoniques (2, 3, 4, 6 s) et non quelconques : le motif
+   d'ensemble se referme toutes les 12 s. Avec des valeurs arbitraires il
+   fallait 884 s — mesuré comme un saut de raccord par tools/loop-test.mjs.
+
+   Le délai négatif démarre l'animation en cours de cycle, sans attente. */
+.ship-card[data-ship="scout"] .lit   { animation-duration: 4s; animation-delay: -0.7s; }
+.ship-card[data-ship="ranger"] .lit  { animation-duration: 4s; animation-delay: -2.3s; }
+
+.ship-card[data-ship="hornet"] .lit,
+.ship-card[data-ship="raptor"] .lit {
+  /* Course : cycle court et attaque sèche — le vaisseau vibre. */
+  animation-name: shipLightsFast;
+  animation-timing-function: ease-out;
+}
+.ship-card[data-ship="hornet"] .lit  { animation-duration: 2s; animation-delay: -0.4s; }
+.ship-card[data-ship="raptor"] .lit  { animation-duration: 2s; animation-delay: -1.3s; }
+
+.ship-card[data-ship="mule"] .lit    { animation-duration: 6s; animation-delay: -2.1s; }
+.ship-card[data-ship="mammoth"] .lit { animation-duration: 6s; animation-delay: -4.4s; }
+
+.ship-card[data-ship="aegis"] .lit,
+.ship-card[data-ship="titan"] .lit {
+  /* Police : deux pics par cycle plutôt qu'une respiration — c'est le
+     gyrophare, transposé sur les néons du portrait. */
+  animation-name: shipLightsBeacon;
+  animation-timing-function: linear;
+}
+.ship-card[data-ship="aegis"] .lit   { animation-duration: 3s; animation-delay: -0.9s; }
+.ship-card[data-ship="titan"] .lit   { animation-duration: 3s; animation-delay: -2.2s; }
+
+/* Témoins lumineux : un point par lumière détectée sur le portrait.
+   Voir src/config/shipLights.js pour les coordonnées.
+
+   Volontairement DISCRETS : le point ne remplace pas la lumière peinte, il
+   la renforce. Un premier essai à 7 px les rendait si voyants qu'ils
+   écrasaient le vaisseau — on ne voyait plus qu'une guirlande.
+
+   Le rythme est LENT et le fondu doux : présent, jamais envahissant. Un
+   premier réglage à 1,9 s avec des paliers secs donnait une guirlande de
+   Noël — le regard était happé par le clignotement au lieu de se poser sur
+   le vaisseau. Un témoin de coque veille, il ne signale pas l'urgence. */
+.ship-card .pic .lamp {
+  position: absolute;
+  width: 3px; height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: #ffd27a;
+  box-shadow: 0 0 3px 1px rgba(255, 190, 90, 0.45);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: lampBlink 7s ease-in-out infinite;
+}
+/* UN seul cycle par période, et un long plateau au repos. Les courbes à deux
+   allumages restaient agitées même ralenties à 7 s : la lumière passait son
+   temps en transition. Ici elle veille discrètement, monte une fois, et
+   redescend. */
+@keyframes lampBlink {
+  0%, 24%   { opacity: 0.18; }
+  50%       { opacity: 0.6; }
+  76%, 100% { opacity: 0.18; }
+}
+/* Chaque lignée teinte ses témoins : ils appartiennent au vaisseau, pas au
+   garage. Un point orange sur une coque violette jurerait. */
+.ship-card[data-ship="hornet"] .lamp,
+.ship-card[data-ship="raptor"] .lamp {
+  background: #e0aaff;
+  box-shadow: 0 0 3px 1px rgba(180, 120, 255, 0.6);
+}
+.ship-card[data-ship="mule"] .lamp,
+.ship-card[data-ship="mammoth"] .lamp {
+  background: #d6f58a;
+  box-shadow: 0 0 3px 1px rgba(154, 214, 74, 0.6);
+}
+/* Police : les témoins deviennent des gyrophares BLEU et ROUGE.
+   Un gyrophare monochrome n'en est pas un — c'est l'alternance des deux
+   couleurs qui le fait lire comme tel. Les feux sont répartis par côté du
+   fuselage et battent en opposition : quand le bleu monte, le rouge tombe.
+   Ça donne le balayage d'un vrai véhicule d'urgence.
+
+   Cycle commun et non individuel, contrairement aux vaisseaux civils : deux
+   gyrophares désynchronisés ne se liraient plus comme une alerte. */
+.ship-card[data-ship="aegis"] .lamp,
+.ship-card[data-ship="titan"] .lamp {
+  width: 4px; height: 4px;
+  margin: -2px 0 0 -2px;
+  /* 2,6 s : plus vif que les civils, loin du stroboscope. */
+  animation-duration: 2.6s !important;
+  animation-delay: 0s !important;
+  animation-timing-function: ease-in-out;
+}
+.ship-card .lamp.bleu {
+  background: #6ab8ff;
+  box-shadow: 0 0 5px 2px rgba(51, 153, 255, 0.75);
+  animation-name: lampBeacon;
+}
+.ship-card .lamp.rouge {
+  background: #ff6a6a;
+  box-shadow: 0 0 5px 2px rgba(255, 45, 45, 0.75);
+  /* Courbe MIROIR plutôt qu'un décalage temporel : la règle des vaisseaux de
+     police impose « animation-delay: 0s !important » pour synchroniser les
+     gyrophares, et cet !important écrasait tout décalage posé ici — les deux
+     couleurs battaient donc ensemble. Inverser la courbe obtient la même
+     opposition sans dépendre d'une priorité CSS. */
+  animation-name: lampBeaconInverse;
+}
+@keyframes lampBeacon {
+  0%   { opacity: 0.9; }
+  25%  { opacity: 0.06; }
+  50%  { opacity: 0.06; }
+  75%  { opacity: 0.06; }
+  100% { opacity: 0.9; }
+}
+/* L'exacte opposition : le rouge est au maximum quand le bleu est éteint. */
+@keyframes lampBeaconInverse {
+  0%   { opacity: 0.06; }
+  25%  { opacity: 0.06; }
+  50%  { opacity: 0.9; }
+  75%  { opacity: 0.06; }
+  100% { opacity: 0.06; }
+}
+
+@keyframes shipLightsFast {
+  0%, 100% { opacity: 0.18; filter: brightness(1.4) contrast(2.6) saturate(1.5); }
+  18%      { opacity: 0.62; filter: brightness(2.1) contrast(3.1) saturate(1.9); }
+  55%      { opacity: 0.26; filter: brightness(1.6) contrast(2.7) saturate(1.6); }
+}
+@keyframes shipLightsBeacon {
+  0%, 100% { opacity: 0.20; filter: brightness(1.5) contrast(2.6) saturate(1.5); }
+  22%      { opacity: 0.58; filter: brightness(2.0) contrast(3) saturate(1.8); }
+  44%      { opacity: 0.20; filter: brightness(1.5) contrast(2.6) saturate(1.5); }
+  66%      { opacity: 0.58; filter: brightness(2.0) contrast(3) saturate(1.8); }
+}
+.ship-card.sel { border-color: var(--accent); background: rgba(255, 204, 0, 0.08); }
+/* Le vaisseau actif se détache : légèrement agrandi, avec le halo doré de
+   la sélection. Le regard trouve immédiatement celui qu'on pilote. */
+.ship-card.sel .pic {
+  transform: scale(1.06);
+  filter: drop-shadow(0 3px 12px rgba(0, 0, 0, 0.6))
+          drop-shadow(0 0 14px rgba(255, 204, 0, 0.45));
+}
+.ship-card.locked { opacity: 0.72; }
+/* Vaisseau non acheté : légèrement désaturé, il se lit comme « pas encore à
+   toi » — mais pas au point d'effacer la silhouette, qui est justement
+   l'argument de vente. La carte porte déjà une opacité réduite. */
+.ship-card.locked .pic { filter: saturate(0.7) brightness(0.9); }
+/* Vaisseau non acheté : moteurs au ralenti, pas éteints.
+   Ils l'étaient — « il est à quai, pas prêt à partir ». Avec trois coques
+   c'était juste ; avec huit, dont une seule possédée au départ, le carrousel
+   devenait un cimetière de sept vaisseaux morts, et le rythme propre à
+   chaque lignée ne se voyait plus du tout.
+   L'animation continue donc, en sourdine : on distingue toujours ce qu'on
+   possède, mais la flotte entière est vivante. */
+.ship-card.locked .lit { opacity: 0.14; }
+.ship-card.locked .pic .lit { animation-name: shipLightsIdle; }
+@keyframes shipLightsIdle {
+  0%, 100% { opacity: 0.09; filter: brightness(1.3) contrast(2.4) saturate(1.2); }
+  50%      { opacity: 0.24; filter: brightness(1.6) contrast(2.7) saturate(1.4); }
+}
+/* Vaisseau actif : lumières plus franches, il est sous tension. */
+.ship-card.sel .lit { filter: brightness(1.9) contrast(3) saturate(1.8); }
+.ship-card .n { font-size: 11px; letter-spacing: 0.12em; color: var(--ink); }
+.ship-card .c { font-size: 10px; color: var(--accent); margin-top: 5px; }
+.ship-card .t { font-size: 9px; color: #7ea3cc; margin-top: 5px; line-height: 1.5; }
+.ship-card .lv { font-size: 8px; color: var(--cyan); margin-top: 4px; letter-spacing: 0.08em; }
+.ship-card .heat { font-size: 8px; margin-top: 3px; letter-spacing: 0.1em; }
+.ship-card .heat.low { color: var(--green); }
+.ship-card .heat.mid { color: var(--accent); }
+.ship-card .heat.high { color: var(--danger); }
+
+.up-row {
+  display: flex; align-items: center; gap: 10px;
+  border: 1px solid #16365d; background: rgba(9, 24, 48, 0.94); padding: 10px;
+}
+.up-row .info { flex: 1; min-width: 0; }
+.up-row .n { font-size: 11px; letter-spacing: 0.1em; }
+.up-row .d { font-size: 10px; color: #7ea3cc; margin-top: 4px; line-height: 1.5; }
+.pips { display: flex; gap: 3px; margin-top: 6px; }
+.pip { width: 12px; height: 5px; background: #16365d; }
+.pip.on { background: var(--accent); }
+.buy {
+  pointer-events: auto;
+  border: 1px solid #245889; background: transparent; color: var(--accent);
+  font: 700 10px var(--mono); padding: 9px 10px; letter-spacing: 0.08em; cursor: pointer;
+  white-space: nowrap;
+}
+.buy:disabled { color: #33527a; border-color: #16365d; }
+.buy.max { color: var(--green); border-color: var(--green); }
+
+.mod-row .pro { color: var(--green); font-size: 10px; line-height: 1.5; margin-top: 3px; }
+.mod-row .con { color: var(--danger); font-size: 10px; line-height: 1.5; }
+
+/* ------------------------------ résultat --------------------------------- */
+.big-value { font-size: 34px; color: var(--accent); letter-spacing: 0.06em; text-shadow: 0 0 22px rgba(255, 204, 0, 0.35); }
+.res-list { width: 100%; }
+/* Prélèvements : lisibles mais discrets — ils expliquent, ils ne punissent pas. */
+.deductions { width: 100%; margin-top: 6px; }
+.deductions .kv.neg b { color: var(--danger); font-weight: 700; }
+.deductions .kv span { font-size: 10px; }
+.res-line { display: flex; justify-content: space-between; font-size: 11px; padding: 3px 0; }
+.res-dot { display: inline-block; width: 7px; height: 7px; margin-right: 7px; }
+/* Bandeau d'essai : « tu viens de piloter ce vaisseau, il est à vendre ».
+   Liseré d'accent sur le bord gauche — assez pour se distinguer des panneaux
+   de chiffres qui l'entourent, sans crier comme une publicité. */
+.pret-essai {
+  width: 100%;
+  margin-top: 10px;
+  border-left: 2px solid var(--lc, var(--accent));
+}
+.pret-essai .legend-note { margin: 4px 0 8px; }
+.pret-essai .btn { width: 100%; margin-top: 4px; }
+
+.badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.badge {
+  border: 1px solid var(--hot); color: #ffd6ec;
+  background: rgba(255, 59, 157, 0.18);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.12em; padding: 5px 9px;
+  text-shadow: 0 0 8px rgba(255, 59, 157, 0.8);
+  animation: pop 0.3s ease-out;
+}
+@keyframes pop { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ------------------------------ carburant -------------------------------- */
+.fuel-bar {
+  position: relative;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid #1c4570;
+  margin: 8px 0 10px;
+  overflow: hidden;
+}
+.fuel-bar .fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4a8f6f, #7fd0a8);
+  transition: width 0.25s;
+}
+/* Structure : bleu de coque, et rouge dès que le vaisseau est mal en point.
+   La couleur seule dit s'il faut passer à l'atelier avant de repartir. */
+.fuel-bar .fill.hull { background: linear-gradient(90deg, #2f6ea8, #6fc4ff); }
+.fuel-bar .fill.warn { background: linear-gradient(90deg, #a8332f, #ff6b5e); }
+.fuel-panel .kv b.warn { color: #ff6b5e; }
+/* Repère du plafond solaire : le joueur voit où s'arrête le gratuit. */
+.fuel-bar .solar-mark {
+  position: absolute; top: -2px; bottom: -2px; width: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(255, 204, 0, 0.8);
+}
+.fuel-actions { display: flex; gap: 8px; }
+.fuel-actions .buy { flex: 1; text-align: center; }
+
+/* ------------------------------ légende ---------------------------------- */
+.legend { text-align: left; }
+.lg {
+  display: flex; align-items: flex-start; gap: 9px;
+  font-size: 10px; line-height: 1.5; color: #7ea3cc;
+  padding: 6px 0; border-bottom: 1px dotted #16365d;
+}
+.lg:last-of-type { border-bottom: 0; }
+.lg b { color: var(--ink); letter-spacing: 0.08em; }
+.sw { flex: 0 0 auto; width: 13px; height: 13px; margin-top: 1px; border: 2px solid; }
+.sw.loot { border-color: var(--cyan); border-radius: 50%; box-shadow: 0 0 7px rgba(73, 232, 255, 0.75) inset; }
+.sw.rock { border-color: #96785c; background: rgba(38, 29, 22, 0.9); }
+.sw.host { border-color: #ff2020; border-radius: 50%; border-style: dashed; }
+.legend-note { font-size: 9px; color: var(--dim); line-height: 1.6; margin-top: 9px; }
+
+/* ------------------------------ in-game ---------------------------------- */
+#game-controls { position: absolute; inset: 0; pointer-events: none; z-index: 25; }
+#btn-pause { position: absolute; top: calc(10px + var(--sat)); right: calc(10px + var(--sar)); opacity: 0.65; }
+/* PURGER reste du côté de la main qui pilote : on l'utilise entre deux
+   manœuvres, jamais en pleine esquive, contrairement au nitro. Les deux
+   groupes de boutons sont ainsi de part et d'autre et ne se gênent pas. */
+#btn-purge {
+  pointer-events: auto;
+  position: absolute; right: calc(12px + var(--sar)); bottom: calc(16px + var(--sab));
+  border: 1px solid var(--hot); background: rgba(40, 8, 30, 0.7); color: var(--hot);
+  font: 700 11px var(--mono); letter-spacing: 0.14em; padding: 12px 14px; cursor: pointer;
+}
+#btn-purge:active { background: rgba(255, 59, 157, 0.25); }
+
+/* Consommables : sous le pouce droit, en portrait. Cibles larges — on les
+   utilise dans la panique, pas au calme. */
+/* Côté opposé à la main qui pilote. Les boutons étaient du côté du pouce de
+   pilotage : on les accrochait en manœuvrant et on perdait un nitro sans
+   l'avoir voulu — au pire moment, puisque c'est en manœuvrant qu'on en a
+   besoin. `#frame.left-hand` inverse pour les gauchers. */
+/* --- bulles de bonus ------------------------------------------------------
+   Un pouce, un mouvement (§3.1). Les consommables vivaient à l'OPPOSÉ du
+   stick : utiliser un nitro demandait la seconde main, alors que le nitro
+   sert précisément quand on manœuvre.
+   Elles sont maintenant du côté du pouce de pilotage, en arc au-dessus de la
+   zone du stick. Le pouce monte de quelques centimètres et redescend — il ne
+   traverse jamais l'écran. Lâcher le stick ne coupe plus la poussée
+   (STICK.remanence), donc le geste ne coûte plus de vitesse. */
+#consumables {
+  /* Calque plein écran : chaque bulle est positionnée en absolu par
+     Screens.placerBulles(), sur le cercle du stick. Le conteneur ne met plus
+     rien en page — il ne fait que délimiter la zone cliquable.
+     Une version précédente empilait les bulles en colonne avec des décalages
+     CSS fixes : elles ne suivaient aucun cercle et les plus hautes sortaient
+     de l'amplitude du pouce. */
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#consumables .item-btn { position: absolute; }
+/* Stick FLOTTANT : aucun cercle à suivre, les bulles reprennent une colonne
+   en bas, du côté du pouce. */
+#consumables.libre {
+  inset: auto;
+  right: calc(10px + var(--sar));
+  bottom: calc(150px + var(--sab));
+  display: flex; flex-direction: column-reverse; gap: 10px;
+  align-items: flex-end;
+}
+#consumables.libre .item-btn { position: relative; }
+#frame.left-hand #consumables.libre {
+  right: auto;
+  left: calc(10px + var(--sal));
+  align-items: flex-start;
+}
+/* Canon de patrouille. Volontairement plus gros et plus rond que les
+   consommables : on le cherche du pouce sans regarder, et il ne doit jamais
+   se confondre avec un bonus qu'on ne veut pas gaspiller.
+   Posé au-dessus de la colonne de consommables, du côté opposé au pilotage. */
+.fire-btn {
+  pointer-events: auto;
+  position: absolute;
+  left: calc(12px + var(--sal));
+  bottom: calc(96px + var(--sab));
+  width: 82px; height: 82px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: radial-gradient(circle at 50% 40%,
+              rgba(255, 204, 0, 0.22), rgba(7, 21, 43, 0.86) 70%);
+  color: var(--accent);
+  cursor: pointer;
+  transition: transform 0.05s, box-shadow 0.12s, opacity 0.15s;
+  box-shadow: 0 0 18px rgba(255, 204, 0, 0.2);
+}
+/* Le réticule est dessiné en CSS : un glyphe dépendrait des polices du
+   téléphone, et « ◎ » ne rend pas pareil partout. */
+.fire-btn::before,
+.fire-btn::after {
+  content: '';
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.fire-btn::before { width: 34px; height: 34px; }
+.fire-btn::after  { width: 10px; height: 10px; background: currentColor; }
+.fire-btn:active { transform: scale(0.94); box-shadow: 0 0 26px rgba(255, 204, 0, 0.45); }
+/* Canon en surchauffe : rouge et inerte. Le joueur voit pourquoi ça ne part
+   pas, au lieu de croire à une panne. */
+.fire-btn.hot {
+  border-color: var(--danger);
+  color: var(--danger);
+  opacity: 0.55;
+  box-shadow: none;
+}
+#frame.left-hand .fire-btn {
+  left: auto;
+  right: calc(12px + var(--sar));
+}
+
+/* --- coupe-rayon ----------------------------------------------------------
+   Même position et même taille que le bouton de tir : les deux modes offrent
+   un geste au même endroit, jamais tous les deux à la fois. Cyan, la couleur
+   du rayon tracteur et de la station — pas jaune, qui appartient au canon. */
+/* --- module RAYON TRACTEUR -------------------------------------------------
+   Un vrai module d'appareil, pas un bouton nu : étiquette, décompte, gros
+   disque rouge. Le petit ⊘ muet ne disait ni ce qu'il coupait, ni pour
+   combien de temps — on appuyait sans savoir ce qu'on venait de faire.
+
+   Posé à l'opposé du stick, à hauteur de pouce : le stick occupe déjà tout
+   le bas de son côté, et couper le rayon est un geste d'urgence — une mine
+   arrive sur la coque, il faut pouvoir agir sans lâcher le téléphone. */
+.beam-module {
+  pointer-events: none;          /* seul le bouton reçoit le doigt */
+  position: absolute;
+  right: calc(14px + var(--sar));
+  bottom: calc(96px + var(--sab));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  z-index: 21;
+}
+.beam-label {
+  font: 700 9px/1 var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--danger);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+/* Le décompte, encadré de deux crochets — c'est ce qui fait « instrument ».
+   Il n'apparaît que pendant la coupure : le reste du temps sa place est
+   réservée, sinon le module sauterait de quelques pixels à chaque appui. */
+.beam-timer {
+  font: 700 13px/1 var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--danger);
+  min-height: 15px;
+  display: flex; align-items: center; gap: 5px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.beam-timer::before, .beam-timer::after {
+  content: '';
+  width: 7px; height: 9px;
+  border: 2px solid currentColor;
+  opacity: 0.7;
+}
+.beam-timer::before { border-right: 0; border-bottom: 0; }
+.beam-timer::after  { border-left: 0; border-bottom: 0; }
+.beam-module.off .beam-timer { opacity: 1; }
+
+.beam-btn {
+  pointer-events: auto;
+  position: relative;
+  /* 74 px : nettement plus gros que les bulles de bonus (52). Ce n'est pas
+     un bonus qu'on choisit, c'est une commande qu'on frappe sans regarder. */
+  width: 67px; height: 67px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  background:
+    radial-gradient(circle at 50% 32%,
+      rgba(255, 120, 140, 0.95), rgba(190, 24, 50, 0.92) 72%);
+  color: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+  box-shadow:
+    0 0 22px rgba(255, 77, 109, 0.5),
+    inset 0 3px 8px rgba(255, 255, 255, 0.28);
+  transition: transform 0.05s, box-shadow 0.12s, filter 0.15s;
+}
+/* Un réticule de visée dessiné en CSS : un glyphe dépendrait des polices
+   installées sur le téléphone et ne rendrait pas pareil partout. */
+.beam-btn::before {
+  content: '';
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 26px; height: 26px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.beam-btn::after {
+  content: '';
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px; height: 40px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+}
+.beam-btn:active {
+  transform: scale(0.94);
+  box-shadow: 0 0 30px rgba(255, 77, 109, 0.8), inset 0 3px 8px rgba(255, 255, 255, 0.3);
+}
+
+/* Une mine est happée : le module respire. C'est exactement l'instant où le
+   joueur doit penser à couper — l'alerte est sur le geste qui la résout,
+   pas ailleurs à l'écran. */
+.beam-module.danger .beam-btn { animation: beam-alerte 0.7s ease-in-out infinite; }
+.beam-module.danger .beam-label { opacity: 1; }
+@keyframes beam-alerte {
+  0%, 100% { box-shadow: 0 0 18px rgba(255, 77, 109, 0.45), inset 0 3px 8px rgba(255, 255, 255, 0.28); }
+  50%      { box-shadow: 0 0 38px rgba(255, 77, 109, 0.95), inset 0 3px 8px rgba(255, 255, 255, 0.28); }
+}
+/* Rayon coupé : le disque s'éteint et le décompte prend le relais. On voit
+   que ce n'est pas une panne, mais un délai. */
+.beam-module.off .beam-btn {
+  filter: grayscale(0.75) brightness(0.55);
+  animation: none;
+  box-shadow: none;
+}
+/* La lateralite du module est posee en JS (Screens.placerBulles) : il suit
+   l ancre reelle du stick, comme les bulles. Des positions CSS fixes ne
+   savaient pas suivre le cote choisi dans les options. */
+/* Confort réduit : l'alerte ne clignote plus, le module reste vif. */
+@media (prefers-reduced-motion: reduce) {
+  .beam-module.danger .beam-btn { animation: none; }
+}
+
+
+.item-btn {
+  pointer-events: auto;
+  position: relative;
+  /* Rondes et non rectangulaires : une bulle se vise du pouce sans regarder,
+     et la forme la distingue au toucher du reste du HUD. 52 px reste
+     au-dessus du minimum tactile confortable. */
+  width: 47px; height: 47px;
+  border-radius: 50%;
+  /* PLEINES et colorées, cerclées d'un anneau vif. Les bulles quasi
+     transparentes à fine bordure disparaissaient sur le fond étoilé : on ne
+     savait plus lesquelles étaient là sans les chercher du regard, ce qui
+     ruine un bouton censé se viser au pouce sans quitter le jeu des yeux.
+     L'anneau porte la couleur du bonus, le disque en est une version sombre —
+     lisible sans écraser le décor. */
+  border: 3px solid currentColor;
+  background:
+    radial-gradient(circle at 50% 30%,
+      color-mix(in srgb, currentColor 42%, transparent),
+      color-mix(in srgb, currentColor 16%, rgba(4, 12, 26, 0.94)) 74%);
+  box-shadow:
+    0 0 14px color-mix(in srgb, currentColor 38%, transparent),
+    inset 0 2px 5px rgba(255, 255, 255, 0.14);
+  font: 700 19px/1 var(--mono);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.06s, background 0.12s, box-shadow 0.12s;
+}
+.item-btn:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0 18px currentColor;
+}
+.item-btn svg { width: 28px; height: 28px; display: block; }
+/* Titre de la boutique : icône alignée avec le texte. */
+.item-title { display: flex; align-items: center; gap: 7px; }
+.item-title svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.item-btn .n {
+  position: absolute; right: 3px; bottom: 2px;
+  font-size: 10px; letter-spacing: 0; color: var(--ink); opacity: 0.9;
+}
+.item-btn .lbl {
+  position: absolute; left: -6px; right: -6px; top: -12px;
+  font-size: 8px; letter-spacing: 0.06em; text-align: center; opacity: 0.8;
+  white-space: nowrap;    /* jamais sur deux lignes : ça mordait sur le voisin */
+}
+.item-btn.spent { opacity: 0.25; pointer-events: none; }
+
+/* Rangée d'achat au garage */
+.buy-row { display: flex; align-items: center; gap: 6px; }
+.stock { font-size: 9px; color: var(--dim); white-space: nowrap; }
+.stock b { color: var(--accent); }
+
+/* ===================== INTRO BD =====================
+   Huit cases plein écran. L'illustration occupe tout le cadre, le texte se
+   pose dessus sur un voile sombre — sans lui, un texte clair sur une image
+   claire devient illisible, et on ne contrôle pas ce que contiendront les
+   illustrations. */
+#screen-intro { padding: 0; }
+
+.intro-frame {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.intro-img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;      /* remplit sans déformer, quel que soit le format fourni */
+}
+
+/* Dégradé du bas : assure la lisibilité du texte quelle que soit l'image. */
+.intro-veil {
+  position: absolute; inset: 0;
+  background: linear-gradient(to top,
+    rgba(4, 16, 31, 0.97) 0%,
+    rgba(4, 16, 31, 0.92) 30%,
+    rgba(4, 16, 31, 0.24) 60%,
+    rgba(4, 16, 31, 0.10) 100%);
+  pointer-events: none;
+}
+
+.intro-text {
+  position: absolute; left: 0; right: 0; bottom: 76px;
+  /* 10 px et non 26 : la plus longue ligne du récit rend 404 px, et sur un
+     écran de 420 les anciennes marges ne laissaient que 368 px — elle se
+     coupait en deux, cassant le rythme des retours à la ligne voulus. */
+  padding: 0 10px;
+  text-align: center;
+  pointer-events: none;
+}
+/* Dernier panneau : le logo remonte tout le bloc pour se poser au centre de
+   l'image plutôt qu'en bas. C'est l'écran de signature — le titre doit tenir
+   la place, pas se glisser sous le texte.
+   Padding réduit : c'est lui, et non max-width, qui coupait « tout ce que tu /
+   peux. » en deux sur un écran de 420 px. */
+.intro-text.with-logo { bottom: 132px; padding: 0 12px; }
+/* Même construction qu'au menu : l'image, puis ses hautes lumières qui
+   respirent par-dessus. Vraie transparence, donc pas de cadre — l'ombre
+   portée l'assoit sur les fonds clairs comme sur les sombres. */
+.intro-logo {
+  position: relative;
+  /* Dernier panneau : le logo est la signature de fin, il porte l'écran.
+     Nettement plus grand qu'un simple ornement, et remonté par une marge
+     basse réduite pour qu'il respire au-dessus du texte. */
+  width: min(88vw, 340px);
+  margin: 0 auto 6px;
+}
+.intro-logo img {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 4px 22px rgba(4, 16, 31, 0.95))
+          drop-shadow(0 0 26px rgba(73, 232, 255, 0.28));
+}
+.intro-logo .glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation: logoPulse 3s ease-in-out infinite;
+}
+.intro-a {
+  margin: 0 auto;
+  /* Largeur bornée : sans elle, les lignes se rompaient n'importe où —
+     « du / vide… » — et cassaient la lecture d'une phrase de trois mots.
+     Réglages mesurés, non estimés : à 16 px la plus longue ligne du récit
+     rend 404 px et ne tenait pas. La police descend à 14 px et la boîte
+     prend toute la largeur offerte. « ch » a été écarté — l'unité mesure le
+     zéro, plus étroit que la moyenne, et sous-estimait la place requise. */
+  max-width: 100%;
+  font-size: 14px; line-height: 1.65;
+  letter-spacing: 0.03em;
+  color: #eaf6ff;
+  white-space: pre-line;        /* les \n des textes font de vraies coupures */
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+}
+.intro-b {
+  margin: 12px auto 0;
+  /* Même raison qu'au-dessus : les textes portent leurs propres retours à
+     la ligne, la boîte ne doit pas en ajouter. « ch » sous-estimait la
+     largeur réelle et recoupait « tout ce que tu / peux. ». */
+  max-width: 100%;
+  font-size: 12px; line-height: 1.6;
+  letter-spacing: 0.05em;
+  /* Plus clair que --dim : le bleu terne se perdait dans les images
+     rouges de la case danger. */
+  color: #a8c6e4;
+  white-space: pre-line;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 1);
+}
+
+/* Barre de navigation : retour, progression, passer. */
+.intro-nav {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 16px 18px 22px;
+}
+.intro-back, .intro-skip {
+  pointer-events: auto;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid #1c4570;
+  color: var(--dim);
+  font: inherit; font-size: 11px; letter-spacing: 0.08em;
+  padding: 9px 14px; cursor: pointer;
+}
+.intro-skip { color: var(--accent); border-color: var(--accent); }
+.intro-back { min-width: 44px; }      /* cible tactile confortable */
+.intro-back:disabled { opacity: 0.22; }
+
+.intro-dots { display: flex; gap: 6px; }
+.intro-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  transition: background 0.2s, transform 0.2s;
+}
+.intro-dot.on { background: var(--accent); transform: scale(1.4); }
+
+/* --- cadre de composition, tant que l'illustration manque --------------- */
+.intro-ph {
+  position: absolute; inset: 0;
+  display: flex; align-items: flex-start; justify-content: center;
+  /* Le cadre se tient dans le tiers haut : le texte de la case occupe le bas,
+     et sur la derniere case le logo venait mordre dessus. */
+  padding: 60px 30px 0;
+  background:
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--ph) 16%, transparent), transparent 62%),
+    var(--bg);
+}
+.intro-ph-in {
+  border: 1px dashed color-mix(in srgb, var(--ph) 55%, transparent);
+  padding: 22px 18px;
+  text-align: center;
+  max-width: 330px;
+}
+.intro-ph-n {
+  font-size: 26px; letter-spacing: 0.1em;
+  color: var(--ph);
+  margin-bottom: 14px;
+}
+.intro-ph-t {
+  font-size: 12px; line-height: 1.7;
+  color: var(--dim);
+}
+.intro-ph-f {
+  display: block; margin-top: 16px;
+  font-size: 9px; letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--ph) 70%, transparent);
+  word-break: break-all;
+}
+
+
+/* Signature du studio, sous le pied de menu. Discrète mais présente : c'est
+   une création, pas un anonyme — et le cyan la rattache à l'identité du jeu
+   sans concurrencer le logo. */
+.studio {
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  color: #2f5a86;
+  text-align: center;
+  margin-top: 2px;
+}
+
+/* Signature sur la case finale de l'intro : le générique arrive au moment où
+   le logo apparaît, pas avant. */
+.intro-studio {
+  margin: 14px 0 0;
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  color: #6b93bd;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 1);
+}
+
+/* Écran de panne sèche : le texte porte ses propres coupures de ligne, et le
+   cargo en jeu est l'argument central — c'est ce que le joueur risque de
+   perdre s'il abandonne. */
+#stranded-body .tagline { white-space: pre-line; }
+#stranded-body .big-value { margin: 6px 0 0; }
+#stranded-body .footnote { margin-top: 0; }
+
+/* ===================== RACING =====================
+   L'écran verrouillé est volontairement montré : voir ce qu'on ne peut pas
+   encore faire est ce qui donne envie de l'acheter. */
+.locked-panel { text-align: center; }
+.locked-panel .lock-icon { font-size: 26px; opacity: 0.5; margin-bottom: 6px; }
+.locked-panel h3 { color: var(--dim); }
+.locked-panel .ship-card { max-width: 190px; margin-inline: auto; cursor: default; }
+
+.race-card .section-title { margin-bottom: 10px; }
+.race-card .kv b.has { color: var(--accent); }
+.race-card .btn { margin-top: 12px; }
+
+/* Paliers visés, du plus exigeant au plus accessible. Un palier atteint
+   s'allume : le joueur voit d'un coup d'œil ce qu'il lui reste à décrocher. */
+.tiers { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 2px; }
+.tier {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 10px; letter-spacing: 0.1em;
+  padding: 5px 8px;
+  border-left: 2px solid #1c4570;
+  opacity: 0.45;
+}
+.tier.done { opacity: 1; }
+.tier .tn { flex: 1; }
+.tier .tt { color: var(--ink); }
+.tier .tc { color: var(--dim); min-width: 62px; text-align: right; }
+.tier.or { border-left-color: var(--accent); }
+.tier.or .tn { color: var(--accent); }
+.tier.argent { border-left-color: #b9d9f2; }
+.tier.argent .tn { color: #b9d9f2; }
+.tier.bronze { border-left-color: #c98a4b; }
+.tier.bronze .tn { color: #c98a4b; }
+
+b.or { color: var(--accent); }
+b.argent { color: #b9d9f2; }
+b.bronze { color: #c98a4b; }
+.tagline.or { color: var(--accent); letter-spacing: 0.2em; }
+
+/* Le temps domine l'écran de résultat : c'est la seule chose qui compte. */
+.race-time {
+  font-size: clamp(34px, 13vw, 52px);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  text-align: center;
+  margin: 4px 0;
+  text-shadow: 0 0 24px rgba(73, 232, 255, 0.3);
+}
+.race-time.or { color: var(--accent); text-shadow: 0 0 28px rgba(255, 204, 0, 0.45); }
+.race-time.argent { color: #b9d9f2; }
+.race-time.bronze { color: #c98a4b; }
+
+.medal {
+  font-size: 13px; letter-spacing: 0.28em;
+  padding: 6px 18px;
+  border: 1px solid currentColor;
+  margin-bottom: 4px;
+}
+.medal.or { color: var(--accent); box-shadow: 0 0 20px rgba(255, 204, 0, 0.2) inset; }
+.medal.argent { color: #b9d9f2; }
+.medal.bronze { color: #c98a4b; }
+
+/* ===================== LEÇON =====================
+   Arrêt sur image : le jeu est en pause derrière, et l'écran reste
+   translucide pour qu'on voie le danger dont on parle. */
+#screen-lesson { background: rgba(2, 8, 15, 0.72); }
+.lesson-panel {
+  border-color: var(--lc);
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.6), 0 0 24px color-mix(in srgb, var(--lc) 22%, transparent);
+  text-align: left;
+  animation: lessonIn 0.22s ease-out;
+}
+@keyframes lessonIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.lesson-title {
+  font-size: 15px; letter-spacing: 0.22em;
+  color: var(--lc);
+  margin-bottom: 12px;
+}
+.lesson-body {
+  font-size: 12px; line-height: 1.75;
+  color: var(--ink);
+  white-space: pre-line;      /* les \n des textes font de vraies coupures */
+  margin-bottom: 16px;
+}
+.lesson-panel .btn { border-color: var(--lc); color: var(--lc); }
+
+#frame.left-hand #btn-purge {
+  right: auto;
+  left: calc(12px + var(--sal));
+}
+
+/* ===================== NIVEAU =====================
+   Le badge est au-dessus des crédits parce qu'il compte davantage sur la
+   durée : les crédits plafonnent quand tout est acheté, le niveau non. */
+.level-badge { width: 100%; max-width: 300px; margin: 2px 0 4px; }
+.lvl-row { display: flex; align-items: center; gap: 10px; }
+.lvl-num {
+  font-size: 22px; font-weight: 700;
+  color: var(--accent);
+  min-width: 34px; text-align: center;
+  text-shadow: 0 0 16px rgba(255, 204, 0, 0.45);
+}
+.lvl-info { flex: 1; min-width: 0; }
+.lvl-label {
+  font-size: 8px; letter-spacing: 0.24em;
+  color: var(--dim); margin-bottom: 4px;
+}
+.lvl-bar {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid #1c4570;
+  overflow: hidden;
+}
+.lvl-bar .fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2f6ea8, var(--accent));
+  transition: width 0.4s ease-out;
+}
+.lvl-next {
+  font-size: 9px; color: var(--dim);
+  white-space: nowrap;
+}
+
+/* Gain d'XP sur l'écran de résultat. */
+.xp-gain { color: var(--accent); }
+
+/* ===================== CONTRATS DE FRET =====================
+   Une carte par contrat : le joueur choisit son risque AVANT de partir.
+   Grille à deux colonnes pour que distance, volume, délai et menace se
+   comparent d'un contrat à l'autre sans lire de phrases. */
+.contract { margin-bottom: 12px; }
+.contract-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 10px; margin-bottom: 10px;
+}
+.contract-head b { font-size: 13px; letter-spacing: 0.08em; color: var(--ink); }
+.contract-pay {
+  font: 700 15px/1 var(--mono);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.contract-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 12px;
+  font-size: 11px;
+  margin-bottom: 8px;
+}
+.contract-grid span { color: var(--dim); letter-spacing: 0.06em; }
+.contract-grid b { color: var(--ink); text-align: right; }
+.contract-note { font-size: 10px; margin-bottom: 10px; opacity: 0.85; }
+
+/* ===================== FICHE D'UN VAISSEAU =====================
+   Ouverte en cliquant une carte au concessionnaire. Elle existe parce que ce
+   clic ACHETAIT le vaisseau sur-le-champ : un joueur curieux perdait 40 000
+   crédits pour avoir voulu regarder. Ici on regarde d'abord, on confirme
+   ensuite. */
+.sheet-head { text-align: center; width: 100%; }
+.sheet-pic {
+  width: min(72%, 240px);
+  margin: 0 auto 6px;
+  filter: drop-shadow(0 8px 26px color-mix(in srgb, var(--lc) 35%, transparent));
+}
+.sheet-pic img { width: 100%; display: block; }
+.sheet-name {
+  font: 700 22px/1 var(--mono);
+  letter-spacing: 0.16em;
+  color: var(--lc);
+}
+.sheet-line {
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.22em;
+  color: var(--dim);
+  margin-top: 5px;
+}
+.sheet-owned {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border: 1px solid var(--green);
+  color: var(--green);
+  font: 700 9px/1.6 var(--mono);
+  letter-spacing: 0.14em;
+}
+.sheet-tag {
+  font-size: 12px;
+  color: var(--ink);
+  opacity: 0.85;
+  text-align: center;
+  margin: 4px 0 6px;
+  font-style: italic;
+}
+/* Une ligne par caractéristique : le nom, la valeur, puis une barre qui la
+   situe par rapport au meilleur de la flotte. Un chiffre seul ne dit rien —
+   « 290 u/s » n'a de sens qu'à côté des 400 du RAPTOR. */
+.sheet-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  font-size: 11px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(82, 121, 168, 0.16);
+}
+.sheet-row span { color: var(--dim); }
+.sheet-row b { color: var(--ink); text-align: right; }
+.sheet-row b.none { color: var(--dim); font-weight: 400; font-size: 10px; }
+.sheet-bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.07);
+  margin-top: 2px;
+}
+.sheet-bar i { display: block; height: 100%; }
+/* L'avertissement du second temps : ce qu'il restera après l'achat. */
+.sheet-warn {
+  font: 700 12px/1.5 var(--mono);
+  color: var(--accent);
+  text-align: center;
+  margin: 6px 0 2px;
+}
+
+/* ===================== AVIS DE RECHERCHE =====================
+   Le joueur avait nommé ce qui manquait : « pas de pirate recherché qu'on
+   court après ou qu'on cherche ». L'affiche doit se lire comme un avis
+   placardé, pas comme une ligne de menu. */
+.wanted { text-align: center; border-color: var(--danger); }
+.wanted-tag {
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.34em;
+  color: var(--danger);
+  margin-bottom: 10px;
+}
+.wanted-nom {
+  font: 700 30px/1 var(--mono);
+  letter-spacing: 0.18em;
+  color: var(--ink);
+  text-shadow: 0 0 22px rgba(255, 77, 109, 0.45);
+}
+.wanted-titre {
+  font: 400 12px/1.4 var(--mono);
+  color: var(--dim);
+  font-style: italic;
+  margin-top: 4px;
+}
+.wanted-prime {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 77, 109, 0.28);
+  display: flex; align-items: baseline; justify-content: center; gap: 12px;
+}
+.wanted-prime span {
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.2em;
+  color: var(--dim);
+}
+.wanted-prime b {
+  font: 700 24px/1 var(--mono);
+  color: var(--accent);
+}
+
+/* ===================== CAMPAGNE =====================
+   L'écran de récit : une case d'histoire, puis ce qu'elle demande. Le joueur
+   avait nommé le manque — « il faut mettre du contexte, pourquoi je le
+   cherche, une histoire, des graphiques ».
+   Même principe que l'intro : tant qu'une illustration manque, un cadre de
+   composition prend sa place, et l'histoire se joue quand même. */
+.camp-etape {
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.24em;
+  color: var(--dim);
+  text-align: center;
+}
+/* Le filet du chapitre : ce qui reste quand l'illustration s'en va.
+   Un trait qui s'éteint vers les bords — il sépare le numéro d'étape du
+   titre et porte la teinte du chapitre, sans occuper un tiers de l'écran
+   comme le faisait le cadre vide. */
+.camp-filet {
+  width: 100%;
+  height: 2px;
+  margin: 10px 0 16px;
+  background: linear-gradient(90deg,
+    transparent, var(--lc) 22%, var(--lc) 78%, transparent);
+  opacity: 0.7;
+}
+.camp-titre {
+  font: 700 18px/1.2 var(--mono);
+  letter-spacing: 0.16em;
+  text-align: center;
+  margin-top: 4px;
+}
+.camp-texte {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink);
+  opacity: 0.9;
+  white-space: pre-line;
+}
+.camp-objectif { border-color: var(--accent); }
+.camp-mission {
+  font: 700 13px/1.5 var(--mono);
+  color: var(--accent);
+}

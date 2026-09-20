@@ -1,0 +1,12 @@
+{
+  "appId": "com.if451.aftershore",
+  "appName": "Aftershore",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#04101f"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

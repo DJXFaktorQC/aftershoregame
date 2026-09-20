@@ -1,0 +1,39 @@
+
+node_modules/
+dist/
+android/
+*.apk
+assets/music/src/
+build-itch/
+build-web/
+
+# Profils de navigateur créés par les tests d'interface. Chacun pèse
+# plusieurs dizaines de mégaoctets et se régénère tout seul.
+.chrome-*/
+
+# Captures produites par les tests : elles se refont à chaque exécution.
+tools/_*.png
+
+# Sorties de build et artefacts : tout se régénère depuis les sources.
+# Sans ces lignes le dépôt pesait plus de 400 Mo pour ~2 Mo de code réel.
+#
+# Un commentaire en FIN de ligne ne marche pas dans un .gitignore : git le
+# lit comme une partie du motif, et la règle ne filtre plus rien. Les tailles
+# sont donc notées ici : web 154 Mo, captures 77 Mo, itch 61 Mo, archive
+# 43 Mo.
+web/
+captures/
+itch/
+archive/
+shots/
+
+# Installeur tiers, téléchargé une fois. Rien à versionner.
+itch-setup.exe
+
+# Fichier créé par accident sous Windows : « > nul » sous un shell POSIX
+# crée un vrai fichier au lieu de jeter la sortie.
+nul
+
+# Identifiants de déploiement — ne doit jamais être versionné.
+# Le modèle .env.example, lui, reste dans le dépôt.
+.env
