@@ -1702,6 +1702,18 @@ export class GameManager {
 
     this.onRaceResult && this.onRaceResult({
       kind: r.kind, id: r.id, time: temps, timeout, xp: gainXp,
+      // `finished` : la course a-t-elle été MENÉE À SON TERME ?
+      //
+      // Les objectifs d'histoire « courir » et « courirSous » le testent, et
+      // le bilan ne le portait pas : mesuré, ils renvoyaient false même sur
+      // une course gagnée. Toute étape les utilisant aurait été impossible à
+      // réussir. Aucune des six actuelles ne s'en sert — la faute attendait
+      // la septième.
+      //
+      // `timeout` marque l'abandon sur la limite de temps ; `ouverture`, la
+      // course que l'onde interrompt. Ni l'une ni l'autre n'est une arrivée.
+      finished: !timeout && !ouverture,
+      ouverture,
       tier: palier, credits: gain, record,
       previous: avant ? avant.time : null,
       gateTimes: r.gateTimes, gates: r.course.gates.length,

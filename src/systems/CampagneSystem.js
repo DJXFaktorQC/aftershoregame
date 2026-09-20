@@ -81,12 +81,18 @@ export class CampagneSystem {
     if (!o || o.mode !== mode) return null;
 
     const reussi = !!o.verifier(bilan || {}, e.params || {});
-    if (reussi) {
-      this.enCours = false;
-      this.avancer();
-    }
+    // La TENTATIVE se ferme dans les deux cas, réussite comme échec.
+    //
+    // Elle ne se fermait qu'à la réussite : après un échec, `enCours` restait
+    // vrai, et la partie suivante — une expédition ordinaire lancée hors de
+    // l'histoire — validait l'étape en silence. Mesuré : échouer à « ramener
+    // 400 ¤ », puis partir en collecte libre, faisait avancer le récit sans
+    // que le joueur sache pourquoi. C'est une des raisons pour lesquelles
+    // l'histoire paraissait décousue.
+    this.enCours = false;
     // Un échec ne recule JAMAIS : le joueur retente la même étape. Perdre du
     // terrain sur une histoire est la punition qui fait fermer le jeu.
+    if (reussi) this.avancer();
     return { reussi, avance: reussi, etape: e };
   }
 

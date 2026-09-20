@@ -159,6 +159,74 @@ console.log('\nla fin est propre');
     'aucune étape après la dernière');
 }
 
+// --- une partie LIBRE ne valide jamais une étape ---------------------------
+// Le joueur échoue une étape, puis lance une expédition ordinaire hors de
+// l'histoire. Elle ne doit RIEN valider.
+//
+// Elle le faisait : `enCours` ne repassait à faux qu'à la réussite, si bien
+// qu'une collecte libre suffisait à faire avancer le récit en silence. Le
+// joueur voyait l'histoire progresser sans comprendre pourquoi — une des
+// raisons pour lesquelles elle paraissait décousue.
+console.log('\nhors de l\'histoire, rien ne compte');
+{
+  const c = neuf();
+  // On se pose directement sur la première étape de collecte. Une boucle qui
+  // JOUE les étapes pour y arriver les consomme toutes : la première version
+  // de ce test finissait sur une campagne terminée et accusait le code de ne
+  // plus avancer.
+  const depart = CAMPAGNE.findIndex((e) => OBJECTIFS[e.objectif].mode === 'collecte');
+  c.save.data.campagne = depart;
+  c.lu();
+  const rate = c.verifier('collecte', { success: true, gross: 1 });
+  verifier('une tentative ratée n\'avance pas', rate && rate.reussi === false,
+    `étape ${depart} inchangée`);
+  verifier('la tentative est close', c.enCours === false,
+    'enCours = false après un échec');
+
+  const libre = c.verifier('collecte', parfait);
+  verifier('une partie libre est ignorée', libre === null,
+    'aucun verdict rendu hors tentative');
+  verifier('l\'étape n\'a pas bougé', c.index === depart,
+    `index ${c.index} (${depart} attendu)`);
+
+  // Mais retenter VOLONTAIREMENT l'étape marche toujours.
+  c.lu();
+  const retente = c.verifier('collecte', parfait);
+  verifier('retenter l\'étape fonctionne', retente && retente.reussi === true,
+    `index ${c.index}`);
+}
+
+// --- les objectifs de course sont atteignables ------------------------------
+// « courir » et « courirSous » lisent `finished` sur le bilan de course. Le
+// bilan ne le portait pas : mesuré, les deux renvoyaient false même sur une
+// course gagnée, et toute étape les utilisant aurait été impossible à
+// réussir. Aucune des six actuelles ne s'en sert — la faute attendait la
+// septième.
+console.log('\nles objectifs de course se valident');
+{
+  // Le bilan tel que GameManager le produit réellement.
+  const gagnee = { kind: 'daily', time: 70, timeout: false, finished: true, ouverture: false };
+  const abandon = { kind: 'daily', time: 999, timeout: true, finished: false, ouverture: false };
+  const balayee = { kind: 'ouverture', time: 12, timeout: false, finished: false, ouverture: true };
+
+  verifier('une course terminée valide « courir »',
+    OBJECTIFS.courir.verifier(gagnee, {}) === true, 'finished = true');
+  verifier('une course abandonnée ne la valide pas',
+    OBJECTIFS.courir.verifier(abandon, {}) === false, 'timeout');
+  verifier('la course balayée par l\'onde non plus',
+    OBJECTIFS.courir.verifier(balayee, {}) === false,
+    'interrompue, donc pas une arrivée');
+  verifier('« courirSous » tient compte du temps',
+    OBJECTIFS.courirSous.verifier(gagnee, { temps: 95 }) === true
+    && OBJECTIFS.courirSous.verifier(gagnee, { temps: 60 }) === false,
+    '70 s : sous 95 oui, sous 60 non');
+  // « survivre » est l'exception : la course d'ouverture ne SE TERMINE pas,
+  // et c'est le scénario. Elle doit valider quand même.
+  verifier('« survivre » accepte la course balayée',
+    OBJECTIFS.survivre.verifier(balayee, {}) === true,
+    'traverser suffit');
+}
+
 console.log();
 if (echecs) {
   console.error(`${echecs} vérification(s) en échec.`);
