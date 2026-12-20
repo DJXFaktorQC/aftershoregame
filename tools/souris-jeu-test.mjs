@@ -85,13 +85,20 @@ const v1 = await ev("Math.round(window.VH.game.player.speed)");
 await souris('pointerup', pos.x + 300, pos.y, 0, 0);
 verifier('(a) clic gauche met le vaisseau en mouvement', v1 > v0 + 5, `vitesse ${v0} -> ${v1}`);
 
-// --- (c) hors patrouille, clic droit ne tire rien ---------------------------
-await ev("window.VH.game.bullets.length = 0");
-await souris('pointerdown', pos.x + 50, pos.y, 2, 2);
+// --- (c) hors patrouille, clic droit ne fait RIEN (ni tir, ni orientation) --
+// Vaisseau à l'arrêt, cap figé : hors patrouille, tenir le clic droit à 90°
+// du cap ne doit ni tirer ni faire pivoter le vaisseau.
+await ev(`(()=>{const p=window.VH.game.player; p.vx=0; p.vy=0; p.heading=-Math.PI/2; window.VH.game.bullets.length=0;})()`);
+const cap0 = await ev("window.VH.game.player.heading");
+// Curseur à droite du vaisseau (cap 0), à 90° du cap actuel (-PI/2).
+await souris('pointerdown', pos.x + 120, pos.y, 2, 2);
 await pause(600);
 const horsPat = await ev("window.VH.game.bullets.filter(b=>b.ami).length");
-await souris('pointerup', pos.x + 50, pos.y, 2, 0);
+const cap1 = await ev("window.VH.game.player.heading");
+await souris('pointerup', pos.x + 120, pos.y, 2, 0);
 verifier('(c) clic droit hors patrouille : aucun tir', horsPat === 0, `${horsPat} balle(s) amie(s)`);
+verifier('(c) clic droit hors patrouille : pas d\'orientation', Math.abs(cap1 - cap0) < 0.01,
+  `cap ${cap0.toFixed(2)} -> ${cap1.toFixed(2)}`);
 
 // --- (b) en patrouille, clic droit déclenche le canon -----------------------
 await ev("window.VH.game.abandonRun(); window.VH.screens.show('menu')"); await pause(300);

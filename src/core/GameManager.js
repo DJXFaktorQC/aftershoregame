@@ -807,13 +807,19 @@ export class GameManager {
     // calcule le vecteur « vers le curseur ».
     const shipScreen = this.cam.toScreen(p.x, p.y, this.view);
     this.input.update(dt, shipScreen);
-    // Cap de visée souris : quand le joueur agit à la souris (clic gauche pour
-    // avancer OU clic droit pour tirer), le vaisseau s'oriente vers le curseur
-    // même s'il n'avance pas. On n'oriente PAS au simple survol : sinon jouer
-    // au clavier après avoir bougé la souris ferait tourner le vaisseau tout
-    // seul. Jamais pendant la vrille.
+    // Cap de visée souris : le vaisseau s'oriente vers le curseur quand le
+    // joueur agit à la souris, mais pas n'importe quand :
+    //  - clic gauche (avancer) : toujours ;
+    //  - clic droit (tirer) : seulement en PATROUILLE, là où le canon existe
+    //    — ailleurs le clic droit « ne fait rien », orientation comprise ;
+    //  - jamais si une direction clavier est tenue (le clavier pilote, la
+    //    souris ne doit pas lui voler l'orientation) ;
+    //  - jamais au simple survol (sinon le vaisseau pivoterait tout seul
+    //    quand on repasse au clavier) ni pendant la vrille.
+    const viseSouris = this.input.mouseHeld
+      || (this.input.fireMouse && !!this.gardian?.actif);
     let aim = null;
-    if (shipScreen && (this.input.mouseHeld || this.input.fireMouse)) {
+    if (shipScreen && viseSouris && !this.input.clavierDirectionTenue) {
       aim = Math.atan2(this.input.mouseAimY - shipScreen.y, this.input.mouseAimX - shipScreen.x);
     }
     // L'onde a pris le vaisseau : les commandes ne répondent plus, il part

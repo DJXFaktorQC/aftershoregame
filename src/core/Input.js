@@ -334,6 +334,17 @@ export class Input {
     return true;
   }
 
+  /**
+   * Une direction de pilotage au clavier est-elle tenue cette frame ? Sert au
+   * jeu à départager clavier et souris : quand le clavier pilote, la visée
+   * souris ne doit pas voler l'orientation.
+   */
+  get clavierDirectionTenue() {
+    const k = this.keys;
+    return k.has('arrowleft') || k.has('arrowright') || k.has('arrowup') || k.has('arrowdown')
+      || k.has('a') || k.has('d') || k.has('w') || k.has('s') || k.has('q') || k.has('z');
+  }
+
   get stick() {
     if (this.active) {
       return { ox: this.originX, oy: this.originY, cx: this.curX, cy: this.curY, max: MAX_RADIUS };

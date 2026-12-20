@@ -127,28 +127,33 @@ export class Player {
       // suit la poussée comme avant.
       const target = aim != null ? aim : Math.atan2(iy, ix);
       this.heading = angleLerp(this.heading, target, 1 - Math.exp(-effTurn * dt));
-    } else if (aim != null) {
-      // Visée souris sans avancer (clic droit seul) : on oriente vers le
-      // curseur pour que le canon tire au bon endroit. Le freinage ci-dessous
-      // n'a pas lieu d'être ici — on ne pousse pas.
-      this.heading = angleLerp(this.heading, aim, 1 - Math.exp(-effTurn * dt));
-    } else if (this.speed > 12) {
-      this.heading = angleLerp(this.heading, Math.atan2(this.vy, this.vx), 1 - Math.exp(-effTurn * 0.5 * dt));
-      // FREINAGE ACTIF : doigt levé, les moteurs poussent à contresens.
+    } else if (aim != null || this.speed > 12) {
+      // Doigt levé (power 0). Deux choses, INDÉPENDANTES :
+      //
+      // 1) Orientation. En visée souris (aim fourni, ex. clic droit tenu) le
+      //    vaisseau regarde le curseur, pour que le canon tire au bon endroit ;
+      //    sinon il s'aligne sur sa vitesse, comme avant.
+      if (aim != null) {
+        this.heading = angleLerp(this.heading, aim, 1 - Math.exp(-effTurn * dt));
+      } else {
+        this.heading = angleLerp(this.heading, Math.atan2(this.vy, this.vx), 1 - Math.exp(-effTurn * 0.5 * dt));
+      }
+      // 2) FREINAGE ACTIF : doigt levé = rétro-poussée, pas seulement la
+      //    traînée. Il DOIT agir même quand on vise (clic droit) en arrivant
+      //    lancé — sinon le vaisseau dérive au lieu de ralentir.
       //
       // La traînée seule ne suffisait pas. Mesuré sur un RANGER moteur au
       // maximum (411 u/s) : 596 unités pour s'arrêter, dans une zone
       // d'amarrage de 150. On traversait la station quatre fois avant de
-      // pouvoir s'y poser — impossible de rentrer proprement.
-      //
-      // Avec ce frein : 224 unités et 0,8 s. Le vaisseau garde son inertie —
-      // c'est un cargo — mais lever le pouce veut enfin dire « arrête-toi ».
-      const f = effAcc * STICK.frein * dt;
-      const sp0 = this.speed;
-      if (sp0 > 0.001) {
-        const dec = Math.min(f, sp0);      // jamais au-delà de l'arrêt
-        this.vx -= (this.vx / sp0) * dec;
-        this.vy -= (this.vy / sp0) * dec;
+      // pouvoir s'y poser. Avec ce frein : 224 unités et 0,8 s.
+      if (this.speed > 12) {
+        const f = effAcc * STICK.frein * dt;
+        const sp0 = this.speed;
+        if (sp0 > 0.001) {
+          const dec = Math.min(f, sp0);      // jamais au-delà de l'arrêt
+          this.vx -= (this.vx / sp0) * dec;
+          this.vy -= (this.vy / sp0) * dec;
+        }
       }
     }
 
