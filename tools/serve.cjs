@@ -26,9 +26,40 @@ const MIME = {
   '.wav': 'audio/wav',
 };
 
+// --- neutralisation des noms filtrés par les bloqueurs de publicité ---------
+// Les bloqueurs (uBlock, AdBlock…) coupent les requêtes dont le NOM contient
+// « ads » ou « AdManager », avant d'en lire le contenu. main.js important ces
+// modules au démarrage, une requête bloquée suffit à empêcher le jeu de se
+// lancer : écran figé, boutons morts, aucune erreur parlante.
+//
+// Les builds web passent par tools/neutraliser.mjs, qui renomme ces fichiers.
+// Le serveur de DEV servait les sources brutes et n'avait pas cette protection,
+// si bien que localhost ne démarrait pas chez un développeur ayant un bloqueur.
+// On applique donc la MÊME correspondance ici, à la volée : le navigateur
+// demande les noms neutres, on sert le fichier réel, et on réécrit les imports
+// « ad » dans les fichiers .js/.html servis. Les sources sur disque gardent
+// leurs noms d'origine (le build Android, lui, utilise bien AdMob).
+const NEUTRE = [
+  ['src/config/ads.js', 'src/config/monetisation.js'],
+  ['src/systems/AdManager.js', 'src/systems/OffersManager.js'],
+  ['src/systems/AdMobProvider.js', 'src/systems/OffersProvider.js'],
+];
+// nom neutre demandé -> fichier réel sur disque
+const NEUTRE_VERS_REEL = new Map(NEUTRE.map(([reel, neutre]) => ['/' + neutre, '/' + reel]));
+/** Réécrit les chemins « ad » d'un contenu .js/.html vers leurs noms neutres. */
+function neutraliserContenu(txt) {
+  return txt
+    .replace(/(['"][^'"]*)\bads\.js\b/g, '$1monetisation.js')
+    .replace(/(['"][^'"]*)\bAdManager\.js\b/g, '$1OffersManager.js')
+    .replace(/(['"][^'"]*)\bAdMobProvider\.js\b/g, '$1OffersProvider.js');
+}
+
 const server = http.createServer((req, res) => {
   let urlPath = decodeURIComponent(req.url.split('?')[0]);
   if (urlPath === '/') urlPath = '/index.html';
+
+  // Un nom neutre demandé par le navigateur est servi depuis le fichier réel.
+  if (NEUTRE_VERS_REEL.has(urlPath)) urlPath = NEUTRE_VERS_REEL.get(urlPath);
 
   const filePath = path.join(ROOT, path.normalize(urlPath).replace(/^([/\\])+/, ''));
   if (!filePath.startsWith(ROOT)) {
@@ -80,6 +111,21 @@ const server = http.createServer((req, res) => {
         fs.createReadStream(filePath, { start, end }).pipe(res);
         return;
       }
+    }
+
+    // Les fichiers .js et .html sont réécrits pour que leurs chemins « ad »
+    // pointent vers les noms neutres (voir NEUTRE). On les lit en entier plutôt
+    // que de les streamer : ils sont petits et n'ont pas besoin de Range.
+    const ext = path.extname(filePath).toLowerCase();
+    if (ext === '.js' || ext === '.html') {
+      fs.readFile(filePath, 'utf8', (e, txt) => {
+        if (e) { res.writeHead(500).end('500'); return; }
+        const corps = Buffer.from(neutraliserContenu(txt), 'utf8');
+        res.writeHead(200, { ...base, 'Content-Length': corps.length });
+        if (req.method === 'HEAD') { res.end(); return; }
+        res.end(corps);
+      });
+      return;
     }
 
     res.writeHead(200, { ...base, 'Content-Length': st.size });
