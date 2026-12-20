@@ -6,7 +6,7 @@ import { drawDebris, drawShip, drawAsteroid, drawMine, drawDrone, drawStation } 
 import { positionAnnoncee } from '../systems/ChasseSystem.js';
 import {
   peindrePlanete as peindreMonde, peindreStation, peindreSpectateurs,
-  peindreFeux, peindreFront, peindreBlanc,
+  peindreFeux, peindreFront, peindreBlanc, peindreCoureurs,
 } from './ouverture.js';
 
 /**
@@ -645,6 +645,13 @@ export class Renderer {
       peindreStation(ctx, t, d, cam);
       peindreSpectateurs(ctx, t, d, cam);
       peindreFeux(ctx, t, g.ouverture.feux, cam);
+      // Les autres coureurs, et leur disparition vague après vague. Peints
+      // APRÈS le décor et AVANT les portes : ils appartiennent au premier
+      // plan, pas au fond.
+      // Les portes leur servent de tracé : ils courent le MÊME parcours que
+      // le joueur, chacun à sa vitesse. Ancrés à la position du joueur, ils
+      // restaient figés à l'écran — six icônes collées, pas des concurrents.
+      peindreCoureurs(ctx, t, g.ouverture.vagueCourante(), g.race?.course?.gates);
     }
 
     // En course, la station n'existe pas : il n'y a rien à en faire, et son

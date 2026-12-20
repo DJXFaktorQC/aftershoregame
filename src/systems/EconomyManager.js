@@ -9,6 +9,16 @@ import { clamp } from '../core/util.js';
 import { computeStats } from '../entities/Player.js';
 import { levelFor } from './XpSystem.js';
 
+/**
+ * Toutes les améliorations au maximum : l'équipement d'une coque prêtée.
+ *
+ * Recalculé à chaque appel plutôt que partagé : un objet unique renvoyé à
+ * plusieurs endroits finirait par être modifié par l'un d'eux.
+ */
+function maxUpgrades() {
+  return Object.fromEntries(UPGRADES.map((u) => [u.id, u.max]));
+}
+
 export class EconomyManager {
   constructor(save) { this.save = save; }
 
@@ -77,8 +87,29 @@ export class EconomyManager {
 
   // --- boutique -----------------------------------------------------------
   /** Améliorations du vaisseau demandé (l'actif par défaut). */
+  /**
+   * Les améliorations d'une coque — ou le MAXIMUM si l'histoire la prête.
+   *
+   * Une coque prêtée arrive TOUT ÉQUIPÉE. Deux raisons :
+   *
+   *   1. Une coque nue est injouable sur les missions qui l'exigent. Mesuré,
+   *      un MULE nu tient 210 u/s avec un virage de 7 et doit traverser 64
+   *      obstacles — le joueur meurt sur une seule route sans jamais
+   *      comprendre pourquoi.
+   *
+   *   2. C'est l'argument de vente. Le prêt sert à faire ESSAYER : autant
+   *      montrer ce que la coque devient une fois équipée (+36 % de vitesse,
+   *      +78 % d'accélération, +108 % de soute), pas sa version la plus
+   *      décevante. On essaie tout équipé, puis on repart de zéro — et on
+   *      sait ce qu'on achète.
+   *
+   * Rien n'est écrit dans la sauvegarde : le prêt reste une couche, et les
+   * améliorations du joueur sur SES coques ne bougent pas.
+   */
   shipUpgrades(shipId) {
     const id = shipId || this.save.data.ship;
+    const pret = this.save.data.pret;
+    if (pret && pret.coque === id) return maxUpgrades();
     const all = this.save.data.upgrades;
     if (!all[id]) {
       all[id] = { engine: 0, hull: 0, cargo: 0, beam: 0, handling: 0, scanner: 0 };
@@ -206,8 +237,16 @@ export class EconomyManager {
   get fuel() { return this.fuelOf(); }
   set fuel(v) { this.setFuelOf(v); }
 
-  /** Carburant du vaisseau demandé (l'actif par défaut). */
+  /**
+   * Carburant du vaisseau demandé (l'actif par défaut).
+   *
+   * Une coque PRÊTÉE part toujours pleine : pendant l'histoire il n'y a ni
+   * garage ni ravitaillement. Un joueur bloqué faute de carburant sur une
+   * coque qui ne lui appartient pas n'aurait aucun moyen d'avancer.
+   */
   fuelOf(ship = this.save.data.ship) {
+    const pret = this.save.data.pret;
+    if (pret && pret.coque === ship) return FUEL.capacity;
     const f = this.save.data.fuels;
     const v = f && f[ship];
     // Sans valeur enregistrée, le réservoir est plein : un vaisseau qu'on
@@ -217,6 +256,10 @@ export class EconomyManager {
   }
 
   setFuelOf(v, ship = this.save.data.ship) {
+    // La consommation d'une coque prêtée ne se garde pas : elle repart
+    // pleine à l'étape suivante.
+    const pret = this.save.data.pret;
+    if (pret && pret.coque === ship) return;
     if (!this.save.data.fuels) this.save.data.fuels = {};
     this.save.data.fuels[ship] = Math.max(0, Math.min(FUEL.capacity, v));
   }
@@ -229,8 +272,17 @@ export class EconomyManager {
   // fraction (0..1) : le maximum change avec les améliorations de coque, et un
   // nombre de points absolu aurait réparé ou mutilé le vaisseau à chaque achat.
 
-  /** Structure restante du vaisseau, en fraction. */
+  /**
+   * Structure restante du vaisseau, en fraction.
+   *
+   * Une coque PRÊTÉE part toujours intacte : pendant l'histoire il n'y a ni
+   * garage ni réparation — on découvre les métiers, on ne gère pas un
+   * atelier. Sans ça, la deuxième mission démarrait sur un vaisseau abîmé
+   * que le joueur n'avait aucun moyen de remettre en état.
+   */
   hullRatio(ship = this.save.data.ship) {
+    const pret = this.save.data.pret;
+    if (pret && pret.coque === ship) return 1;
     const h = this.save.data.hull;
     const v = h && h[ship];
     return typeof v === 'number' ? clamp(v, 0, 1) : 1;
@@ -238,6 +290,10 @@ export class EconomyManager {
 
   /** Enregistre l'état de la coque au retour d'expédition. */
   setHullRatio(ratio, ship = this.save.data.ship) {
+    // Les dégâts d'une coque prêtée ne se gardent pas : elle n'appartient
+    // pas au joueur, et il ne peut pas la réparer.
+    const pret = this.save.data.pret;
+    if (pret && pret.coque === ship) return;
     if (!this.save.data.hull) this.save.data.hull = {};
     this.save.data.hull[ship] = clamp(ratio, 0, 1);
     this.save.save();

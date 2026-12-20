@@ -20,6 +20,8 @@ import { SaveManager } from '../src/core/SaveManager.js';
 import { EconomyManager } from '../src/systems/EconomyManager.js';
 import { XpSystem } from '../src/systems/XpSystem.js';
 import { SHIPS } from '../src/config/balance.js';
+import { computeStats } from '../src/entities/Player.js';
+import { offresConvoi } from '../src/systems/ConvoiSystem.js';
 import { LIGNEE_DU_MODE } from '../src/config/campagne.js';
 
 if (typeof localStorage === 'undefined') {
@@ -193,6 +195,49 @@ console.log('\nle prêt ignore le verrou de niveau');
   const c = g.preterCoque('police');
   verifier('l\'histoire le prête quand même', c === 'aegis',
     `niveau ${g.xp?.level ?? 0}, prêté : ${c}`);
+}
+
+console.log('\nla coque prêtée arrive TOUT ÉQUIPÉE');
+{
+  // Le joueur, mot pour mot : « sans aucun équipement ajouté, c'est longggg
+  // et très difficile ! Je suis mort sur une seule route ! Mine, drone de
+  // partout, aucun moyen de défense ou pour éviter. »
+  //
+  // Mesuré : un MULE nu tient 210 u/s avec un virage de 7, et doit traverser
+  // quatre segments semant chacun 5 mines, 2 drones et 9 astéroïdes. Équipé,
+  // c'est un autre vaisseau — et c'est celui-là qu'on veut faire essayer.
+  const g = nouveauJeu();
+  const avant = computeStats('mule', g.economy.shipUpgrades('mule'), g.save.data.modules);
+  g.preterCoque('transport', 'mule');
+  const pretee = computeStats('mule', g.economy.shipUpgrades('mule'), g.save.data.modules);
+
+  verifier('elle va plus vite', pretee.maxSpeed > avant.maxSpeed * 1.2,
+    `${Math.round(avant.maxSpeed)} → ${Math.round(pretee.maxSpeed)} u/s`);
+  verifier('elle tourne mieux', pretee.turn > avant.turn * 1.2,
+    `${avant.turn.toFixed(1)} → ${pretee.turn.toFixed(1)}`);
+
+  // Mais elle ne DONNE rien : les coques du joueur restent nues, et rien
+  // n'est écrit dans la sauvegarde.
+  const scout = computeStats('scout', g.economy.shipUpgrades('scout'), g.save.data.modules);
+  verifier('les coques du joueur restent nues',
+    scout.maxSpeed === SHIPS.scout.maxSpeed,
+    `SCOUT à ${Math.round(scout.maxSpeed)} u/s`);
+
+  g.rendreCoque();
+  const rendue = computeStats('mule', g.economy.shipUpgrades('mule'), g.save.data.modules);
+  verifier('rendue, elle redevient nue', Math.round(rendue.maxSpeed) === Math.round(avant.maxSpeed),
+    `${Math.round(rendue.maxSpeed)} u/s`);
+  const ecrit = g.save.data.upgrades.mule || {};
+  verifier('aucune amélioration offerte',
+    Object.values(ecrit).every((v) => v === 0),
+    JSON.stringify(ecrit));
+
+  // Et l'objectif qui EXIGE le MAMMOTH le reste : les contrats se calent sur
+  // la soute de BASE, pas sur celle qu'un prêt équiperait.
+  const offres = offresConvoi('mule');
+  const plafond = Math.max(...offres.map((o) => o.volume));
+  verifier('le MULE équipé ne peut toujours pas porter 560', plafond < 560,
+    `plafond ${plafond}`);
 }
 
 console.log(echecs ? `\n${echecs} échec(s)` : '\nle prêt de coque tient : on essaie, on ne reçoit pas.');

@@ -221,6 +221,78 @@ console.log('\nrien ne déborde sur une course ordinaire');
     'deux tracés différents');
 }
 
+console.log('\nles autres coureurs font la course');
+{
+  // Le joueur, en voyant la première version : « les vaisseaux dans la
+  // course sont fixes dans l'écran et ne font rien ». Ils étaient positionnés
+  // relativement au joueur, donc figés — six icônes collées, pas des
+  // concurrents. Ils suivent désormais le tracé, chacun à sa vitesse.
+  const C = OUVERTURE.coureurs;
+  verifier('il y a un peloton', C && C.n >= 4, `${C?.n} vaisseaux`);
+  verifier('chacun a sa couleur', C && C.teintes && C.teintes.length >= C.n,
+    `${C?.teintes?.length} teintes pour ${C?.n} coureurs`);
+
+  // Les teintes ne doivent pas empiéter sur le vocabulaire du jeu (§20.3) :
+  // ni cyan butin, ni rouge hostile, ni vert structure.
+  const reservees = ['#49e8ff', '#ff4d6d', '#ff2020', '#66ff66'];
+  const conflits = (C?.teintes || []).filter((x) => reservees.includes(x.toLowerCase()));
+  verifier('aucune ne rivalise avec le vocabulaire du jeu', conflits.length === 0,
+    conflits.join(', ') || 'toutes distinctes');
+
+  // LE POINT CRITIQUE : ils avancent à des vitesses DIFFÉRENTES. Sans écart,
+  // le peloton se déplace en bloc et se relit comme figé.
+  verifier('leurs vitesses diffèrent', C && C.vitesse[1] > C.vitesse[0] * 1.2,
+    `${C?.vitesse[0]} à ${C?.vitesse[1]} porte/s`);
+
+  // Et ils restent dans le champ : l'écran ne fait que 420 de large, une
+  // dispersion trop grande les envoie tous hors cadre.
+  verifier('ils tiennent dans le cadre', C && C.ecart <= 200,
+    `dispersion ${C?.ecart} unités`);
+
+  // Ils disparaissent vague après vague, et il n'en reste aucun à la fin.
+  const s = C?.survivants || [];
+  verifier('le peloton se vide', s.length > 0 && s[s.length - 1] === 0,
+    s.join(' → '));
+  verifier('sans jamais remonter',
+    s.every((v, i) => i === 0 || v <= s[i - 1]), s.join(' → '));
+}
+
+// --- LE VOILE BLANC NE SURVIT PAS À LA SCÈNE --------------------------------
+// Le défaut que le joueur a vu : « j'ai toujours l'écran blanc lorsque je
+// commence la première collecte ». Le monde était bien simulé — le HUD, la
+// pause et le rayon tracteur se dessinaient par-dessus — mais entièrement
+// masqué.
+//
+// La cause : arrivée en phase FINI, `blanc()` renvoie 1, soit un voile blanc
+// OPAQUE peint sur toute la vue à chaque image. Et `active` ne redevenait
+// jamais faux tout seul. Seul le démarrage d'une COURSE réarmait la scène ;
+// une collecte ne passe pas par là, et héritait donc du voile.
+console.log('\nle voile blanc ne survit pas à la scène');
+{
+  const o = new OuvertureSystem();
+  o.demarrer();
+  // On pousse la scène jusqu'au bout : les trois vagues, puis la prise.
+  for (let i = 0; i < 60 * 240 && o.phase !== PHASE.FINI; i++) {
+    o.porteFranchie(99);
+    o.update(1 / 60);
+  }
+  verifier('la scène atteint bien sa fin', o.phase === PHASE.FINI,
+    `phase ${o.phase}`);
+  // L'état DANGEREUX, celui qu'on documente : à la fin, le voile est opaque.
+  // Ce n'est pas un défaut en soi — c'est voulu pendant la scène — mais ça
+  // explique pourquoi en hériter rend le jeu invisible.
+  verifier('à la fin, le voile est opaque', o.blanc() === 1,
+    `blanc() = ${o.blanc()}`);
+
+  // La remise à zéro doit TOUT éteindre : c'est ce que fait le départ d'une
+  // mission, course comme collecte.
+  o.reinitialiser();
+  verifier('la remise à zéro éteint la scène', o.active === false,
+    `active = ${o.active}`);
+  verifier('et le voile avec elle', o.blanc() === 0,
+    `blanc() = ${o.blanc()}`);
+}
+
 console.log(echecs
   ? `\n${echecs} échec(s)`
   : '\nla dernière course : on la traverse, on ne peut pas la gagner.');

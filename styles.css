@@ -924,6 +924,22 @@ html, body {
 .fire-btn::before { width: 34px; height: 34px; }
 .fire-btn::after  { width: 10px; height: 10px; background: currentColor; }
 .fire-btn:active { transform: scale(0.94); box-shadow: 0 0 26px rgba(255, 204, 0, 0.45); }
+/* Souffle en recharge : un arc qui se remplit sur le pourtour.
+   Sans lui, le joueur appuie sur un bouton muet et croit à une panne. Passe
+   par le FOND du bouton — ::before et ::after portent déjà la cible.
+   `--charge` va de 0 (vide) à 1 (prêt) ; à 1 la couronne disparaît. */
+.fire-btn {
+  background-image:
+    conic-gradient(from -90deg,
+      rgba(255, 204, 0, 0.55) calc(var(--charge, 1) * 360deg),
+      rgba(255, 255, 255, 0.05) 0),
+    radial-gradient(circle at 50% 40%,
+      rgba(255, 204, 0, 0.22), rgba(7, 21, 43, 0.86) 70%);
+  /* Le dégradé conique ne borde que l'anneau : le disque central reste net. */
+  background-origin: border-box;
+  background-clip: border-box, padding-box;
+}
+
 /* Canon en surchauffe : rouge et inerte. Le joueur voit pourquoi ça ne part
    pas, au lieu de croire à une panne. */
 .fire-btn.hot {

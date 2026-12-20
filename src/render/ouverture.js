@@ -263,6 +263,93 @@ export function peindreSpectateurs(ctx, t, degats = 0, cam = null) {
  * Ils éclatent avant le départ, s'arrêtent quand l'onde arrive. Leur absence
  * soudaine fait partie de ce qui rend le silence inquiétant.
  */
+/**
+ * LES AUTRES COUREURS — et leur disparition.
+ *
+ * « C'est une course, où sont les autres ? » Ils sont là : six vaisseaux qui
+ * courent avec le joueur, réacteurs allumés. Puis l'onde les prend, vague
+ * après vague, jusqu'à ce qu'il ne reste personne.
+ *
+ * C'est ce qui fait qu'on TRAVERSE la catastrophe au lieu de la subir : on
+ * voit la course se vider autour de soi.
+ *
+ * @param vague  -1 avant l'onde, puis 0, 1, 2 à mesure qu'elle frappe
+ * @param px,py  position du joueur : les coureurs l'accompagnent
+ */
+export function peindreCoureurs(ctx, t, vague, portes) {
+  const C = OUVERTURE.coureurs;
+  if (!C || !portes || portes.length < 2) return;
+  const restants = vague < 0 ? C.n : (C.survivants[Math.min(vague, C.survivants.length - 1)] ?? 0);
+  if (restants <= 0) return;
+
+  const rng = mulberry32(5150);
+  ctx.save();
+  for (let i = 0; i < C.n; i++) {
+    // Tiré AVANT le filtrage : sinon les survivants héritent des
+    // caractéristiques de leurs camarades disparus et changent d'apparence
+    // au milieu de la course.
+    const vitesse = C.vitesse[0] + rng() * (C.vitesse[1] - C.vitesse[0]);
+    const depart = rng() * 0.6;              // avance au départ, en portes
+    const lateral = (rng() - 0.5) * C.ecart * 2;
+    const phase = rng() * TAU;
+    const teinte = C.teintes[i % C.teintes.length];
+    const forme = i % 3;
+    if (i >= restants) continue;
+
+    // Ils PARCOURENT le tracé, chacun à sa vitesse : c'est ce qui les fait
+    // vivre. Ancrés au joueur, ils restaient figés à l'écran — on les voyait
+    // comme des icônes collées, pas comme des concurrents.
+    const avance = depart + t * vitesse;
+    const k = Math.min(avance, portes.length - 1.001);
+    const a = portes[Math.floor(k)];
+    const b = portes[Math.floor(k) + 1];
+    const f = k - Math.floor(k);
+    // Cap réel entre deux portes : le vaisseau s'oriente vers où il va.
+    const cap = Math.atan2(b.y - a.y, b.x - a.x);
+    // Décalage PERPENDICULAIRE au tracé, sinon ils se suivent en file.
+    const nx = Math.cos(cap + Math.PI / 2), ny = Math.sin(cap + Math.PI / 2);
+    const ecart = lateral + Math.sin(t * 0.8 + phase) * 40;
+    const x = a.x + (b.x - a.x) * f + nx * ecart;
+    const y = a.y + (b.y - a.y) * f + ny * ecart;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(cap + Math.PI / 2);          // les sprites pointent vers le haut
+
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = teinte;
+    ctx.beginPath();
+    // Trois silhouettes : on doit distinguer les concurrents les uns des
+    // autres, sinon on lit six copies du même vaisseau.
+    if (forme === 0) {
+      // Flèche fine : un coureur pur.
+      ctx.moveTo(0, -12); ctx.lineTo(6, 8); ctx.lineTo(0, 4); ctx.lineTo(-6, 8);
+    } else if (forme === 1) {
+      // Trapu, ailes larges.
+      ctx.moveTo(0, -9); ctx.lineTo(10, 6); ctx.lineTo(4, 8);
+      ctx.lineTo(0, 5); ctx.lineTo(-4, 8); ctx.lineTo(-10, 6);
+    } else {
+      // Long et étroit.
+      ctx.moveTo(0, -14); ctx.lineTo(5, 6); ctx.lineTo(0, 9); ctx.lineTo(-5, 6);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Le réacteur : c'est lui qui dit « ça court ».
+    const pousse = 0.65 + 0.35 * Math.sin(t * 14 + i * 2.1);
+    ctx.globalAlpha = pousse;
+    ctx.fillStyle = C.reacteur;
+    ctx.beginPath();
+    ctx.moveTo(-3.2, 7);
+    ctx.lineTo(0, 7 + 14 * pousse);
+    ctx.lineTo(3.2, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 export function peindreFeux(ctx, t, actif = true, cam = null) {
   if (!actif) return;
   const F = OUVERTURE.feux;

@@ -53,7 +53,11 @@ export class CampagneSystem {
     const o = OBJECTIFS[e.objectif];
     if (o && o.mode === null) {
       this.avancer();
-      return { avance: true, suivante: this.etape };
+      // `lue` : l'étape de récit qu'on vient de franchir. Sans elle,
+      // l'appelant ne pouvait pas la JOUER — il la validait en silence et
+      // renvoyait le joueur sur une page statique, ce qui rompait la
+      // continuité juste après une mission réussie.
+      return { avance: true, lue: e, suivante: this.etape };
     }
     this.enCours = true;
     const mode = o ? o.mode : null;

@@ -80,7 +80,6 @@ const verifier = (nom, ok, detail) => {
 // Lancer l'étape 1 par le vrai chemin : l'écran d'histoire, « Y ALLER ».
 await ev("document.getElementById('btn-camp').click()");
 await pause(700);
-await ev("document.querySelector('[data-camp=\"lu\"]')?.click()");
 await pause(1200);
 // Passer le récit : ce test porte sur la scène d'ouverture jouée, pas sur
 // le générique qui la précède (voir recit-shot.mjs).
@@ -183,6 +182,13 @@ console.log(`\n  état : ${etat?.phase} · dégâts ${etat?.degats} · ${etat?.f
 await pause(9000);
 const fin = await ev("window.VH.game.ouverture.phase");
 const blanc = await capture('6-blanc', 'L\'ONDE LE PREND');
+// Ce qui prend le relais : la VIDÉO de l'explosion, immédiatement. La scène
+// d'ouverture ne laisse plus le joueur devant un écran blanc sans suite.
+const releve = await ev(`(() => {
+  const r = window.VH?.recit;
+  return { bilan: !!r?.bilan, actif: !!r?.actif, etape: r?.etape?.id,
+           video: !!r?._video, bouton: (r?.boutons() || [])[0]?.texte || '' };
+})()`);
 console.log(`  fin : phase ${fin}`);
 
 ws.close(); ch.kill();
@@ -205,9 +211,25 @@ verifier('mais ce n\'est pas un aplat', fete.part < 0.85,
 // couleur ici revenait à conclure que le monde s'illumine en mourant.
 verifier('le décor est entièrement éteint à la fin', etat?.degats === 1,
   `dégâts ${etat?.degats} après la troisième vague`);
-// Le blanc final, lui, doit bien saturer l'écran.
-verifier('l\'onde emporte tout', blanc.part > 0.95,
-  `${(blanc.part * 100).toFixed(1)} % de l'écran`);
+// Le blanc final saturait l'écran ; il enchaîne désormais sur la VIDÉO de
+// l'explosion. La continuité voulue : la course balayée ne laisse plus le
+// joueur devant un écran blanc sans suite. On vérifie donc que la scène est
+// allée au bout et que quelque chose a pris le relais.
+verifier('la scène va jusqu\'au bout', fin === 'fini' || fin === 'prise',
+  `phase finale ${fin}`);
+// Et le relais est pris : sans lui, le joueur reste devant un écran blanc
+// sans savoir quoi faire.
+verifier('quelque chose prend le relais', releve?.actif === true,
+  releve?.actif ? `étape « ${releve.etape} »` : 'rien après l\'onde');
+// Mais PAS un bilan. Un écran « OBJECTIF ATTEINT » s'intercalait ici et
+// cassait net la catastrophe : on passait d'une fin du monde en cours à un
+// tableau de résultats avec un bouton. « Quand ça explose et devient blanc,
+// passe tout de suite à la vidéo. »
+verifier('sans écran de bilan par-dessus', releve?.bilan === false,
+  releve?.bilan ? `un bilan « ${releve.bouton} » coupe la scène` : 'aucun');
+verifier('c\'est la vidéo de l\'explosion',
+  releve?.etape === 'silence' && releve?.video === true,
+  `étape « ${releve?.etape} », vidéo ${releve?.video}`);
 verifier('aucune exception JavaScript', erreurs.length === 0,
   erreurs[0] || 'console propre');
 
