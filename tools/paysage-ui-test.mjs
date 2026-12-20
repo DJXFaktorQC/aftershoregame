@@ -118,17 +118,60 @@ const g = await ev(`(() => {
 verifier('le corps du garage est enveloppé par onglet', /g-dealer/.test(g.classe || ''), `classe "${g.classe}"`);
 
 // Scroll X préservé après re-render (simule un achat qui rappelle renderGarage).
+// On pousse le ruban loin, on LIT la position réelle (le scroll-snap peut la
+// recaler), puis on re-render et on vérifie qu'elle est restaurée — pas remise
+// à zéro. Le seuil est relatif à la position lue, pas une valeur en dur liée à
+// la largeur de carte.
 const scroll = await ev(`(() => {
   const ships = document.querySelector('#garage-body .ships');
-  if (ships) ships.scrollLeft = 120;
+  if (ships) ships.scrollLeft = ships.scrollWidth;  // tout à droite
+  const avant = ships ? ships.scrollLeft : -1;
   window.VH.screens.renderGarage();
   const after = document.querySelector('#garage-body .ships');
-  return { avant: 120, apres: after ? after.scrollLeft : -1 };
+  return { avant, apres: after ? after.scrollLeft : -1 };
 })()`);
-verifier('le ruban garde sa position après re-render', scroll.apres >= 100, `scrollLeft ${scroll.apres}`);
+verifier('le ruban garde sa position après re-render',
+  scroll.avant > 20 && Math.abs(scroll.apres - scroll.avant) <= 30,
+  `avant ${scroll.avant} → après ${scroll.apres}`);
+
+// Mise en page paysage de la concession : les deux blocs (vitrine/ruban à
+// gauche, fiche stats à droite) doivent se répartir EN LARGEUR — côte à côte,
+// pas empilés en colonne qui laisse du vide latéral.
+const lay = await ev(`(() => {
+  const body = document.getElementById('garage-body');
+  const r = body.getBoundingClientRect();
+  const blocs = body.querySelectorAll('.g-dealer > div');
+  // Côte à côte = les deux blocs partagent (à peu près) la même ligne : le 2e
+  // commence plus haut que le bas du 1er.
+  let cote = false;
+  if (blocs.length >= 2) {
+    const a = blocs[0].getBoundingClientRect(), b = blocs[1].getBoundingClientRect();
+    cote = b.left > a.left + 40 && b.top < a.bottom;
+  }
+  const pic = body.querySelector('.ship-card .pic');
+  const card = pic ? pic.closest('.ship-card') : null;
+  const picR = pic && pic.getBoundingClientRect();
+  const cardR = card && card.getBoundingClientRect();
+  return { blocW: r.width, iw: window.innerWidth,
+           deborde: body.scrollWidth > body.clientWidth + 2,
+           coteACote: cote,
+           nezDepasse: picR && cardR ? picR.top < cardR.top : false };
+})()`);
+verifier('le garage exploite la largeur', lay.blocW / lay.iw > 0.6, `ratio ${(lay.blocW / lay.iw).toFixed(2)}`);
+verifier('la concession répartit vitrine et fiche côte à côte', lay.coteACote, `côte à côte:${lay.coteACote}`);
+verifier('le garage ne déborde pas en largeur', !lay.deborde, `déborde X:${lay.deborde}`);
+verifier('le nez du vaisseau déborde toujours de sa carte', lay.nezDepasse, `pic.top<card.top:${lay.nezDepasse}`);
+
+// Capture du garage.
+{
+  await cmd('Page.captureScreenshot', { format: 'png' });
+  await pause(150);
+  const s = await cmd('Page.captureScreenshot', { format: 'png' });
+  writeFileSync('tools/_paysage-ui-garage.png', Buffer.from(s.result.data, 'base64'));
+}
 
 verifier('aucune exception JavaScript', erreurs.length === 0, erreurs[0] || 'console propre');
 
 ws.close(); ch.kill();
-console.log('\n  capture : tools/_paysage-ui.png');
+console.log('\n  captures : tools/_paysage-ui.png · tools/_paysage-ui-garage.png');
 process.exit(echecs ? 1 : 0);

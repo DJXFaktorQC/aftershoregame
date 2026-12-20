@@ -454,6 +454,40 @@ html, body {
 .scroll { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 16px; }
 .section-title { font-size: 10px; letter-spacing: 0.24em; color: var(--cyan); margin-bottom: 8px; }
 
+/* Jeu web paysage : le garage occupait toute la largeur mais empilait ses
+   deux blocs (vitrine/ruban puis fiche) en une colonne qui laissait du vide à
+   droite. On répartit chaque comptoir en deux colonnes côte à côte. Les
+   wrappers `.g-<tab>` sont posés par renderGarage(). On ne touche ni au ruban
+   `.ships` ni au débordement du nez : largeur de carte fixée plus bas. */
+#garage-body > .g-dealer,
+#garage-body > .g-parts,
+#garage-body > .g-fuel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+/* L'atelier n'a qu'un seul bloc (matériel + remorqueur) : une colonne large
+   et bornée, centrée, plutôt qu'une bande pleine largeur illisible. */
+#garage-body > .g-workshop {
+  max-width: 720px;
+  margin-inline: auto;
+}
+/* Cartes du ruban à largeur fixe : toute la flotte défile, chaque vaisseau
+   garde une vignette confortable. On conserve `padding-top` de `.ships` et le
+   `margin-top` négatif du portrait (le nez déborde) définis plus bas. */
+#garage-body .ships .ship-card {
+  flex: 0 0 auto;
+  width: 160px;
+  min-width: 160px;
+}
+/* Sur écran peu haut, deux colonnes serrées pour éviter tout débordement. */
+@media (max-height: 760px) and (orientation: landscape) {
+  #garage-body > .g-dealer,
+  #garage-body > .g-parts,
+  #garage-body > .g-fuel { gap: 14px; }
+}
+
 /* Empilement standard des lignes d'achat (améliorations, modules, matériel).
    Était répété en style inline sur quatre blocs du garage. */
 .stack-rows { display: flex; flex-direction: column; gap: 8px; }
