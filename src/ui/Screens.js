@@ -953,10 +953,19 @@ export class Screens {
     }).join('');
 
     this.el.garageTabs.innerHTML = onglets;
-    this.el.garageBody.innerHTML = vues[this.garageTab] || vues.dealer;
+    // Position horizontale du ruban avant reconstruction : un achat rappelle
+    // renderGarage() et refait tout le DOM ; sans ça, le carrousel revenait au
+    // premier vaisseau et le joueur perdait sa place dans la flotte.
+    const rubanX = this.el.garageBody.querySelector('.ships')?.scrollLeft ?? 0;
+    // Chaque comptoir est enveloppé dans un wrapper de classe (`g-dealer`…)
+    // pour que le CSS cible chaque métier séparément sans toucher les autres.
+    this.el.garageBody.innerHTML =
+      `<div class="g-${this.garageTab}">${vues[this.garageTab] || vues.dealer}</div>`;
     // Chaque comptoir repart du haut : on arrive sur son titre, pas au milieu
-    // de la page précédente.
+    // de la page précédente. Mais le ruban, lui, retrouve sa position X.
     this.el.garageBody.scrollTop = 0;
+    const ruban = this.el.garageBody.querySelector('.ships');
+    if (ruban) ruban.scrollLeft = rubanX;
   }
 
   /**

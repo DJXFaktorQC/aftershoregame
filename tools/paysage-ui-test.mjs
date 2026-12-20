@@ -102,6 +102,31 @@ verifier('le menu ne déborde pas en hauteur', !m.deborde, `déborde:${m.deborde
   writeFileSync('tools/_paysage-ui.png', Buffer.from(s.result.data, 'base64'));
 }
 
+// === GARAGE =================================================================
+console.log('\n  — garage —');
+await ev("window.VH.screens.renderGarage(); window.VH.screens.show('garage')");
+await pause(300);
+
+// Structure : chaque onglet est enveloppé dans un wrapper de classe `g-<tab>`,
+// pour que le CSS puisse cibler chaque comptoir séparément (Task 3).
+const g = await ev(`(() => {
+  const body = document.getElementById('garage-body');
+  const wrap = body.firstElementChild;
+  return { classe: wrap ? wrap.className : null,
+           aRuban: !!body.querySelector('.ships') };
+})()`);
+verifier('le corps du garage est enveloppé par onglet', /g-dealer/.test(g.classe || ''), `classe "${g.classe}"`);
+
+// Scroll X préservé après re-render (simule un achat qui rappelle renderGarage).
+const scroll = await ev(`(() => {
+  const ships = document.querySelector('#garage-body .ships');
+  if (ships) ships.scrollLeft = 120;
+  window.VH.screens.renderGarage();
+  const after = document.querySelector('#garage-body .ships');
+  return { avant: 120, apres: after ? after.scrollLeft : -1 };
+})()`);
+verifier('le ruban garde sa position après re-render', scroll.apres >= 100, `scrollLeft ${scroll.apres}`);
+
 verifier('aucune exception JavaScript', erreurs.length === 0, erreurs[0] || 'console propre');
 
 ws.close(); ch.kill();
