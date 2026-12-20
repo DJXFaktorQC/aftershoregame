@@ -18,6 +18,10 @@ export class Input {
     this.x = 0; this.y = 0;      // vecteur normalisé -1..1
     this.power = 0;              // 0..1
     this.keys = new Set();
+    // Touches d'action déjà « consommées » depuis leur dernier appui : sert à
+    // pressed(), qui ne doit déclencher qu'une fois par pression. Vidé au
+    // relâchement de la touche, pour qu'un nouvel appui redéclenche.
+    this._consumed = new Set();
     this.onFirstTouch = null;
     this.anchor = null;      // null = stick flottant
     this._grabX = 0; this._grabY = 0;
@@ -35,7 +39,13 @@ export class Input {
       this.keys.add(e.key.toLowerCase());
       if (this.onFirstTouch) { this.onFirstTouch(); this.onFirstTouch = null; }
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      this.keys.delete(k);
+      // La touche est relâchée : on la « ré-arme » pour pressed(), sinon la
+      // prochaine pression ne produirait plus d'edge.
+      this._consumed.delete(k);
+    });
     // Perte de focus : arrêt FRANC. Garder la rémanence ferait repartir le
     // vaisseau tout seul au retour dans l'onglet.
     window.addEventListener('blur', () => { this.keys.clear(); this.stop(); });
@@ -192,6 +202,24 @@ export class Input {
     }
     this.x = vx; this.y = vy;
     this.power = Math.hypot(vx, vy);
+  }
+
+  /**
+   * Edge d'une touche d'ACTION : vrai une seule fois par appui.
+   *
+   * Pour les gestes ponctuels — souffle, coupe-rayon, pause — qui ne doivent
+   * pas se rejouer à chaque frame tant que la touche est tenue. Le pilotage,
+   * lui, lit `this.keys` en continu (update()) : une direction se tient.
+   *
+   * `key` est comparée en minuscules, comme les touches stockées dans
+   * `this.keys` (ex. ' ', 'k', 'escape', 'p').
+   */
+  pressed(key) {
+    const k = String(key).toLowerCase();
+    if (!this.keys.has(k)) return false;
+    if (this._consumed.has(k)) return false;
+    this._consumed.add(k);
+    return true;
   }
 
   get stick() {

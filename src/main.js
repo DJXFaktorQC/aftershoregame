@@ -778,6 +778,45 @@ screens.playIntro = () => { screens.show('intro'); intro.start(); };
 if (!save.data.introSeen) screens.playIntro();
 else afterIntro();
 
+// --- commandes clavier (jeu web PC) ------------------------------------------
+/**
+ * Actions in-game au clavier, lues une fois par frame pendant le jeu.
+ *
+ * Le PILOTAGE (flèches / WASD / ZQSD) est géré en continu dans Input.update().
+ * Ici on ne traite que les gestes PONCTUELS, en réutilisant EXACTEMENT les
+ * mêmes appels que les boutons tactiles — aucune règle de jeu nouvelle :
+ *
+ *   Espace / J : action (canon tenu en patrouille, souffle de coque ailleurs)
+ *   K          : couper le rayon tracteur
+ *   Échap / P  : pause
+ *
+ * `input.pressed()` ne déclenche qu'une fois par appui (voir Input.pressed) :
+ * un souffle ou une coupure ne se rejoue pas à chaque frame tant que la touche
+ * est tenue. Le canon, lui, se tient — on lit alors l'état continu des touches.
+ */
+function lireActionsClavier() {
+  // Pause : même effet que le bouton ❙❙.
+  if (input.pressed('escape') || input.pressed('p')) {
+    game.pause();
+    screens.show('pause');
+    return;                      // le jeu est en pause : rien d'autre à lire
+  }
+
+  if (game.gardian?.actif) {
+    // Patrouille : le canon se TIENT. Espace ou J enfoncées = feu continu,
+    // comme maintenir le bouton de tir.
+    const feu = input.keys.has(' ') || input.keys.has('j');
+    game.setFiring(feu);
+  } else if (input.pressed(' ') || input.pressed('j')) {
+    // Partout ailleurs : le souffle de coque, au CONTACT (un edge), pas en
+    // continu. La garde (souffle disponible) est gérée en aval.
+    game.souffleCoque();
+  }
+
+  // Coupe-rayon : geste ponctuel d'urgence.
+  if (input.pressed('k')) game.couperRayon();
+}
+
 // ---------------------------------------------------------------------------
 let last = performance.now();
 let clock = 0;
@@ -839,6 +878,7 @@ function frame(now) {
 
     if (game.state === STATE.PLAYING) {
       game.demo = isDemoActive();
+      lireActionsClavier();
       hud.draw(game, dt, clock);
       // Le bouton d'action porte DEUX choses selon le métier : le canon en
       // patrouille, le SOUFFLE DE COQUE partout ailleurs.
