@@ -1095,6 +1095,19 @@ export const VIEW = {
 //
 // Deux corrections qui vont ensemble : les bonus viennent SOUS le pouce, et
 // lâcher le stick un instant ne coupe plus les moteurs.
+// --- Commandes PC (clavier + souris) --------------------------------------
+// Réglages du pilotage navigateur. Le clavier n'est plus tout-ou-rien : la
+// poussée monte et descend en rampe (monteeClavier/descenteClavier, en
+// secondes). La souris dirige vers le curseur : rien dans la zone morte,
+// pleine puissance au-delà du rayon (pixels écran). Valeurs calées aux
+// maquettes de conception — ajustables à la sensation.
+export const PC = {
+  monteeClavier: 0.35,
+  descenteClavier: 0.22,
+  zoneMorteSouris: 24,
+  rayonSouris: 83,
+};
+
 export const STICK = {
   // Amplitude du stick, en pixels. Le socle dessiné fait ce rayon, donc
   // 2 fois cette valeur en diamètre.

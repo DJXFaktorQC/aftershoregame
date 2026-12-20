@@ -1,7 +1,7 @@
 // Contrôle un pouce : stick virtuel flottant (§3.1) + clavier pour le desktop.
 
 import { clamp } from './util.js';
-import { STICK } from '../config/balance.js';
+import { STICK, PC } from '../config/balance.js';
 
 // Amplitude du stick : vit dans balance.js comme tout le reste de
 // l'equilibrage. Elle etait codee en dur ici, hors de portee du reglage.
@@ -27,6 +27,11 @@ export class Input {
     this._grabX = 0; this._grabY = 0;
     // Rémanence de poussée : dernier cap tenu, et ce qu'il en reste.
     this._memX = 0; this._memY = 0; this._reste = 0;
+    // Dosage clavier : la poussée monte en rampe tant qu'une direction est
+    // tenue (0..1), au lieu du tout-ou-rien. Vidé à l'arrêt franc.
+    this._ramp = 0;
+    // Dernier cap clavier tenu : la poussée y redescend après le relâché.
+    this._kdirX = 0; this._kdirY = 0;
 
     el.addEventListener('pointerdown', this._down, { passive: false });
     el.addEventListener('pointermove', this._move, { passive: false });
@@ -158,6 +163,9 @@ export class Input {
     this.release();
     this._reste = 0;
     this._memX = 0; this._memY = 0;
+    // La rampe clavier et son cap repartent de zéro : un alt-tab ou une pause
+    // en tenant une flèche ne doit pas relancer le vaisseau à la reprise.
+    this._ramp = 0; this._kdirX = 0; this._kdirY = 0;
     this.x = 0; this.y = 0; this.power = 0;
   }
 
@@ -201,11 +209,28 @@ export class Input {
     if (k.has('arrowright') || k.has('d')) kx += 1;
     if (k.has('arrowup') || k.has('w') || k.has('z')) ky -= 1;
     if (k.has('arrowdown') || k.has('s')) ky += 1;
-    if (kx || ky) {
+    // Dosage : la rampe monte tant qu'une direction est tenue, descend sinon.
+    // Le clavier donnait 100 % dès l'appui — impossible d'ajuster finement.
+    const tenue = kx || ky;
+    this._ramp = clamp(
+      this._ramp + (tenue ? dt / PC.monteeClavier : -dt / PC.descenteClavier),
+      0, 1,
+    );
+    if (tenue) {
       const n = Math.hypot(kx, ky);
-      vx = kx / n; vy = ky / n;
+      // Direction mémorisée pour que la poussée redescende dans le MÊME cap
+      // au relâché, au lieu de se couper net.
+      this._kdirX = kx / n; this._kdirY = ky / n;
+      // Direction normalisée × rampe : le cap est net, la puissance se dose.
+      vx = this._kdirX * this._ramp; vy = this._kdirY * this._ramp;
       // Le clavier n'a pas besoin de rémanence : la touche EST le contact, et
       // la laisser courir ferait dériver le vaisseau après un relâchement.
+      this._reste = 0;
+    } else if (this._ramp > 0 && (this._kdirX || this._kdirY)) {
+      // Touche relâchée mais la rampe n'est pas encore retombée : la poussée
+      // décroît dans le dernier cap tenu. Ne touche pas au stick/rémanence,
+      // qui n'alimentent pas vx/vy quand une direction clavier vient de finir.
+      vx = this._kdirX * this._ramp; vy = this._kdirY * this._ramp;
       this._reste = 0;
     }
     this.x = vx; this.y = vy;
