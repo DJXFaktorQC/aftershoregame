@@ -804,8 +804,10 @@ function lireActionsClavier() {
 
   if (game.gardian?.actif) {
     // Patrouille : le canon se TIENT. Espace ou J enfoncées = feu continu,
-    // comme maintenir le bouton de tir.
-    const feu = input.keys.has(' ') || input.keys.has('j');
+    // comme maintenir le bouton de tir. Le clic DROIT de la souris tire aussi :
+    // c'est un état tenu (input.fireMouse), relayé ici chaque frame pour qu'il
+    // arme ET désarme le canon.
+    const feu = input.keys.has(' ') || input.keys.has('j') || input.fireMouse;
     game.setFiring(feu);
     // On consomme l'edge de ces touches pendant la patrouille : sans ça, finir
     // une patrouille en TENANT Espace déclencherait un souffle de coque

@@ -496,11 +496,11 @@ const FR = {
   'intro.return.brief': 'Course finale vers la station, soute pleine, quai ouvert droit devant. Image très dynamique, soulagement.',
 
   'intro.loop.a': 'Récupère. Reviens.\nAméliore. Repars.',
-  'intro.loop.b': 'Pilote aux flèches ou WASD.\nEspace : souffle de coque. K : coupe le rayon.\nRamasse tout ce que tu peux — et reviens vivant.',
+  'intro.loop.b': 'Pilote aux flèches, WASD ou à la souris.\nEspace : souffle de coque. K : coupe le rayon.\nRamasse tout ce que tu peux — et reviens vivant.',
   'intro.loop.brief': 'Vaisseau docké, cargo déchargé, crédits qui défilent. Composition héroïque — cette case sert aussi d’image promo.',
 
   // --- tutoriel -----------------------------------------------------------
-  'tut.move': 'FLÈCHES OU WASD POUR PILOTER',
+  'tut.move': 'FLÈCHES, WASD OU SOURIS POUR PILOTER',
   'tut.collect': 'APPROCHE-TOI DU BUTIN\nLE RAYON FAIT LE RESTE',
   'tut.cargo': 'PLUS TU CHARGES,\nPLUS TU RALENTIS',
   'tut.return': 'RENTRE À LA STATION\nPOUR VENDRE',
@@ -1060,10 +1060,10 @@ const EN = {
   'intro.return.brief': 'Final dash to the station, hold full, bay doors open ahead. Very dynamic, a sense of relief.',
 
   'intro.loop.a': 'Salvage. Return.\nUpgrade. Fly out again.',
-  'intro.loop.b': 'Steer with the arrow keys or WASD.\nSpace: hull burst. K: cut the beam.\nGrab everything you can — and come back alive.',
+  'intro.loop.b': 'Steer with the arrow keys, WASD or the mouse.\nSpace: hull burst. K: cut the beam.\nGrab everything you can — and come back alive.',
   'intro.loop.brief': 'Ship docked, cargo unloaded, credits rolling in. Heroic composition — this one doubles as promo art.',
 
-  'tut.move': 'ARROW KEYS OR WASD TO FLY',
+  'tut.move': 'ARROW KEYS, WASD OR MOUSE TO FLY',
   'tut.collect': 'GET CLOSE TO THE SALVAGE\nTHE BEAM DOES THE REST',
   'tut.cargo': 'THE MORE YOU CARRY,\nTHE SLOWER YOU GET',
   'tut.return': 'RETURN TO THE STATION\nTO SELL',
