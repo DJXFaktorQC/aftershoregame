@@ -170,6 +170,29 @@ verifier('le nez du vaisseau déborde toujours de sa carte', lay.nezDepasse, `pi
   writeFileSync('tools/_paysage-ui-garage.png', Buffer.from(s.result.data, 'base64'));
 }
 
+// === AUTRES ÉCRANS ==========================================================
+// On vérifie le dé-bridage sur #screen-pause : son `.stack` a des boutons
+// statiques en HTML (REPRENDRE/ABANDONNER), donc mesurable sans jouer une run,
+// contrairement à #screen-result rempli en JS. Les écrans à liste (chasse,
+// convoi) sont couverts en non-régression par leurs propres tests.
+console.log('\n  — autres écrans —');
+const pause2 = await ev(`(() => {
+  const sc = document.getElementById('screen-pause');
+  const st = sc.querySelector('.stack');
+  const cs = getComputedStyle(st);
+  const wasHidden = sc.classList.contains('hidden');
+  sc.classList.remove('hidden');
+  const r = st.getBoundingClientRect();
+  const btn = st.querySelector('.btn');
+  const bR = btn && btn.getBoundingClientRect();
+  if (wasHidden) sc.classList.add('hidden');
+  return { maxW: cs.maxWidth, blocW: r.width,
+           btnPleineLargeur: bR && r.width ? bR.width / r.width > 0.95 : false };
+})()`);
+verifier("la pause n'est plus bridée à 380px", pause2.maxW !== '380px', `max-width ${pause2.maxW}`);
+verifier("les boutons de pause ne s'étirent pas sur tout", !pause2.btnPleineLargeur,
+  `btn pleine largeur:${pause2.btnPleineLargeur}`);
+
 verifier('aucune exception JavaScript', erreurs.length === 0, erreurs[0] || 'console propre');
 
 ws.close(); ch.kill();

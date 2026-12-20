@@ -488,6 +488,51 @@ html, body {
   #garage-body > .g-fuel { gap: 14px; }
 }
 
+/* Jeu web paysage : dé-bridage des autres écrans, écran par écran (jamais le
+   `.stack` global, qui garde 380px pour ne pas étirer un panneau court en une
+   bande illisible). Ces écrans étaient tous centrés sur 380px avec du vide
+   noir autour. On élargit la carte centrale et on borne la largeur des boutons
+   (sans ça, `.btn { width:100% }` les étirerait sur toute la carte). */
+#screen-result > .stack,
+#screen-sheet > .stack,
+#screen-camp > .stack,
+#screen-pause > .stack,
+#screen-welcome > .stack,
+#screen-stranded > .stack,
+#screen-lesson > .stack,
+#screen-gardian-choice > .stack {
+  max-width: min(92vw, 560px);
+}
+#screen-result > .stack .btn,
+#screen-sheet > .stack .btn,
+#screen-camp > .stack .btn,
+#screen-pause > .stack .btn,
+#screen-welcome > .stack .btn,
+#screen-stranded > .stack .btn,
+#screen-lesson > .stack .btn,
+#screen-gardian-choice > .stack .btn {
+  max-width: 340px;
+  margin-inline: auto;
+}
+
+/* Écrans à liste (racing, avis de recherche, convoi, patrouille). On cible
+   CHAQUE corps par son #id — pas le `.scroll` global, qui inclut #garage-body
+   déjà traité. Grille auto-fill : une liste de plusieurs cartes se répartit en
+   largeur, et un panneau unique (verrou, « déjà fait ») reste centré sans
+   colonne vide. pan-y rétablit le défilement vertical au doigt (le corps de
+   page a `touch-action: none`). */
+#racing-body,
+#chasse-body,
+#convoi-body,
+#gardian-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  align-content: start;
+  justify-content: center;
+  touch-action: pan-y;
+}
+
 /* Empilement standard des lignes d'achat (améliorations, modules, matériel).
    Était répété en style inline sur quatre blocs du garage. */
 .stack-rows { display: flex; flex-direction: column; gap: 8px; }
