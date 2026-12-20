@@ -227,7 +227,6 @@ html, body {
    écrans à liste (garage) gardent leur défilement voulu. */
 @media (max-height: 760px) and (orientation: landscape) {
   #screen-menu .stack {
-    gap: 6px;
     padding-top: calc(10px + var(--sat));
     padding-bottom: calc(10px + var(--sab));
   }
@@ -279,9 +278,11 @@ html, body {
 /* La ligne RECORDS/OPTIONS garde ses deux boutons côte à côte. */
 #screen-menu > .stack > .row { display: flex; gap: 10px; justify-content: center; }
 #screen-menu > .stack > .row .btn { flex: 1; max-width: 260px; }
-/* Sur écran peu haut : logo plus discret et grille resserrée pour tenir. */
+/* Sur écran peu haut : row-gap resserré pour tenir en hauteur (column-gap
+   conservé). Placée APRÈS la règle de grille ci-dessus pour l'emporter à
+   spécificité égale. */
 @media (max-height: 760px) and (orientation: landscape) {
-  #screen-menu > .stack { gap: 7px 12px; }
+  #screen-menu > .stack { row-gap: 7px; }
 }
 
 /* Le logo est une image en vraie transparence : elle porte le titre, le
@@ -526,7 +527,12 @@ html, body {
 #convoi-body,
 #gardian-body {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  /* auto-fit (pas auto-fill) effondre les pistes vides : un panneau unique
+     (verrou, « déjà fait ») occupe la seule piste et `justify-content:center`
+     le centre vraiment. minmax borne la largeur de carte (pas d'étirement
+     illisible ni de carte géante) tout en laissant plusieurs cartes se
+     répartir en largeur. */
+  grid-template-columns: repeat(auto-fit, minmax(320px, 480px));
   gap: 16px;
   align-content: start;
   justify-content: center;

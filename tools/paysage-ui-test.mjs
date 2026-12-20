@@ -170,6 +170,42 @@ verifier('le nez du vaisseau déborde toujours de sa carte', lay.nezDepasse, `pi
   writeFileSync('tools/_paysage-ui-garage.png', Buffer.from(s.result.data, 'base64'));
 }
 
+// Non-débordement VERTICAL à 720px sur l'onglet le plus chargé (PIÈCES :
+// améliorations + modules). Le Review Focus du plan le désigne comme le cas à
+// risque. #garage-body défile (overflow-y:auto), donc un léger dépassement ne
+// coupe rien, mais la grille 2 colonnes doit tenir dans la hauteur sans forcer
+// un ascenseur déraisonnable.
+const vert = await ev(`(() => {
+  const s = window.VH.screens;
+  s.garageTab = 'parts';
+  s.renderGarage();
+  const body = document.getElementById('garage-body');
+  const cs = getComputedStyle(body);
+  const blocs = body.querySelectorAll('.g-parts > div');
+  let cote = false;
+  if (blocs.length >= 2) {
+    const a = blocs[0].getBoundingClientRect(), b = blocs[1].getBoundingClientRect();
+    cote = b.left > a.left + 40 && b.top < a.bottom;
+  }
+  const r = { scrollH: body.scrollHeight, clientH: body.clientHeight,
+              coteACote: cote, overflowY: cs.overflowY };
+  s.garageTab = 'dealer';  // on remet l'onglet par défaut pour la suite
+  s.renderGarage();
+  return r;
+})()`);
+// Le vrai garde-fou du Review Focus : la grille 2 colonnes TIENT (blocs côte à
+// côte, donc pas de retour à une colonne unique géante), et le contenu reste
+// ATTEIGNABLE — un corps de garage est `overflow-y:auto`, il DOIT défiler quand
+// un onglet est chargé, il ne coupe jamais. On vérifie donc la mise en page et
+// le défilement, pas l'absence de tout dépassement (qui nierait le rôle du
+// conteneur défilant). Une explosion verticale (> 2× la zone) signalerait une
+// mise en page cassée, pas un simple défilement.
+verifier('PIÈCES répartit ses deux blocs côte à côte', vert.coteACote, `côte à côte:${vert.coteACote}`);
+verifier('le corps du garage défile (contenu chargé jamais coupé)',
+  vert.overflowY === 'auto' || vert.overflowY === 'scroll', `overflow-y:${vert.overflowY}`);
+verifier('PIÈCES garde une mise en page saine (pas de colonne géante)',
+  vert.scrollH <= vert.clientH * 2, `scroll ${vert.scrollH} / visible ${vert.clientH}`);
+
 // === AUTRES ÉCRANS ==========================================================
 // On vérifie le dé-bridage sur #screen-pause : son `.stack` a des boutons
 // statiques en HTML (REPRENDRE/ABANDONNER), donc mesurable sans jouer une run,
