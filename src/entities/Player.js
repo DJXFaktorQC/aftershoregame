@@ -92,7 +92,7 @@ export class Player {
   get speed() { return Math.hypot(this.vx, this.vy); }
   get hpRatio() { return clamp(this.hp / this.stats.hullMax, 0, 1); }
 
-  update(dt, ix, iy, cargo, particles) {
+  update(dt, ix, iy, cargo, particles, aim = null) {
     this._cargoMass = cargo.mass;
     const load = cargo.loadRatio;
     const st = this.stats;
@@ -122,8 +122,16 @@ export class Player {
     if (power > 0.01) {
       this.vx += ix * effAcc * dt;
       this.vy += iy * effAcc * dt;
-      const target = Math.atan2(iy, ix);
+      // En mode souris, le cap de visée prime : le vaisseau regarde le curseur,
+      // pas forcément le vecteur de poussée. Au clavier/tactile (aim null), il
+      // suit la poussée comme avant.
+      const target = aim != null ? aim : Math.atan2(iy, ix);
       this.heading = angleLerp(this.heading, target, 1 - Math.exp(-effTurn * dt));
+    } else if (aim != null) {
+      // Visée souris sans avancer (clic droit seul) : on oriente vers le
+      // curseur pour que le canon tire au bon endroit. Le freinage ci-dessous
+      // n'a pas lieu d'être ici — on ne pousse pas.
+      this.heading = angleLerp(this.heading, aim, 1 - Math.exp(-effTurn * dt));
     } else if (this.speed > 12) {
       this.heading = angleLerp(this.heading, Math.atan2(this.vy, this.vx), 1 - Math.exp(-effTurn * 0.5 * dt));
       // FREINAGE ACTIF : doigt levé, les moteurs poussent à contresens.

@@ -802,14 +802,27 @@ export class GameManager {
     const p = this.player;
     const px = p.x, py = p.y;
 
-    this.input.update(dt);
+    // Position écran du vaisseau : la souris vise en pixels écran, mais le
+    // vaisseau vit en coordonnées monde. On la fournit à l'entrée pour qu'elle
+    // calcule le vecteur « vers le curseur ».
+    const shipScreen = this.cam.toScreen(p.x, p.y, this.view);
+    this.input.update(dt, shipScreen);
+    // Cap de visée souris : quand le joueur agit à la souris (clic gauche pour
+    // avancer OU clic droit pour tirer), le vaisseau s'oriente vers le curseur
+    // même s'il n'avance pas. On n'oriente PAS au simple survol : sinon jouer
+    // au clavier après avoir bougé la souris ferait tourner le vaisseau tout
+    // seul. Jamais pendant la vrille.
+    let aim = null;
+    if (shipScreen && (this.input.mouseHeld || this.input.fireMouse)) {
+      aim = Math.atan2(this.input.mouseAimY - shipScreen.y, this.input.mouseAimX - shipScreen.x);
+    }
     // L'onde a pris le vaisseau : les commandes ne répondent plus, il part
     // en vrille. Jusque-là — pendant tout l'effondrement — le joueur pilote.
     const auxCommandes = !this.ouverture.active || this.ouverture.pilotable;
     if (auxCommandes) {
-      p.update(dt, this.input.x, this.input.y, this.cargo, this.particles);
+      p.update(dt, this.input.x, this.input.y, this.cargo, this.particles, aim);
     } else {
-      p.update(dt, 0, 0, this.cargo, this.particles);
+      p.update(dt, 0, 0, this.cargo, this.particles);  // vrille : pas de visée
       p.heading += dt * 2.6;          // la vrille
     }
     this.movedDist += distance(px, py, p.x, p.y);
