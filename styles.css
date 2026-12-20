@@ -239,6 +239,51 @@ html, body {
   #screen-menu .btn { padding-top: 11px; padding-bottom: 11px; }
 }
 
+/* Jeu web paysage : le menu empilé en colonne 380px laissait du vide noir sur
+   les côtés et débordait en hauteur sur un écran peu haut (1280×720). On
+   élargit le bloc et on répartit les sections en grille. L'en-tête (logo,
+   sous-titres, niveau, crédits), la ligne RECORDS/OPTIONS, les panneaux
+   dépliables et les mentions de bas restent pleine largeur ; seules les
+   grandes sections deviennent des cellules. Ne touche PAS le `.stack` global :
+   les autres écrans gardent leur gabarit. */
+#screen-menu > .stack {
+  max-width: min(92vw, 900px);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 12px;
+  align-content: start;
+}
+/* Pleine largeur : tout ce qui n'est pas une section cliquable répartie. */
+#screen-menu > .stack > .logo,
+#screen-menu > .stack > .subtitle,
+#screen-menu > .stack > .tagline,
+#screen-menu > .stack > .level-badge,
+#screen-menu > .stack > .credits-line,
+#screen-menu > .stack > #btn-camp,
+#screen-menu > .stack > .row,
+#screen-menu > .stack > #panel-records,
+#screen-menu > .stack > #panel-settings,
+#screen-menu > .stack > .footnote,
+#screen-menu > .stack > .studio {
+  grid-column: 1 / -1;
+}
+/* L'en-tête reste centré malgré la grille (sinon la justification des pistes
+   le pousse à gauche). */
+#screen-menu > .stack > .logo { justify-self: center; }
+#screen-menu > .stack > .subtitle,
+#screen-menu > .stack > .tagline,
+#screen-menu > .stack > .level-badge,
+#screen-menu > .stack > .credits-line,
+#screen-menu > .stack > .footnote,
+#screen-menu > .stack > .studio { text-align: center; justify-self: center; }
+/* La ligne RECORDS/OPTIONS garde ses deux boutons côte à côte. */
+#screen-menu > .stack > .row { display: flex; gap: 10px; justify-content: center; }
+#screen-menu > .stack > .row .btn { flex: 1; max-width: 260px; }
+/* Sur écran peu haut : logo plus discret et grille resserrée pour tenir. */
+@media (max-height: 760px) and (orientation: landscape) {
+  #screen-menu > .stack { gap: 7px 12px; }
+}
+
 /* Le logo est une image en vraie transparence : elle porte le titre, le
    vaisseau et l'emblème. En vh pour qu'elle rétrécisse sur un petit écran
    plutôt que de pousser les boutons hors du cadre.
