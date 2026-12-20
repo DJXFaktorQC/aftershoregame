@@ -193,8 +193,34 @@ verifier("la pause n'est plus bridée à 380px", pause2.maxW !== '380px', `max-w
 verifier("les boutons de pause ne s'étirent pas sur tout", !pause2.btnPleineLargeur,
   `btn pleine largeur:${pause2.btnPleineLargeur}`);
 
+// === GRAND ÉCRAN ============================================================
+// Sur un moniteur large (1600×900), le menu doit rester BORNÉ : ni étiré sur
+// toute la largeur (illisible), ni resté en colonne étroite (du vide noir).
+// On redimensionne la vue via CDP et on re-mesure sans relancer Chrome.
+console.log('\n  — grand écran (1600×900) —');
+await cmd('Emulation.setDeviceMetricsOverride', {
+  width: 1600, height: 900, deviceScaleFactor: 1, mobile: false,
+});
+await ev("window.VH.screens.show('menu'); window.dispatchEvent(new Event('resize'))");
+await pause(400);
+const large = await ev(`(() => {
+  const st = document.querySelector('#screen-menu > .stack');
+  const r = st.getBoundingClientRect();
+  return { ratio: r.width / window.innerWidth, iw: window.innerWidth };
+})()`);
+verifier('le menu reste borné sur grand écran',
+  large.ratio >= 0.4 && large.ratio <= 0.95,
+  `ratio ${large.ratio.toFixed(2)} (écran ${large.iw}px)`);
+{
+  await cmd('Page.captureScreenshot', { format: 'png' });
+  await pause(150);
+  const s = await cmd('Page.captureScreenshot', { format: 'png' });
+  writeFileSync('tools/_paysage-ui-large.png', Buffer.from(s.result.data, 'base64'));
+}
+await cmd('Emulation.clearDeviceMetricsOverride', {});
+
 verifier('aucune exception JavaScript', erreurs.length === 0, erreurs[0] || 'console propre');
 
 ws.close(); ch.kill();
-console.log('\n  captures : tools/_paysage-ui.png · tools/_paysage-ui-garage.png');
+console.log('\n  captures : tools/_paysage-ui.png · tools/_paysage-ui-garage.png · tools/_paysage-ui-large.png');
 process.exit(echecs ? 1 : 0);
