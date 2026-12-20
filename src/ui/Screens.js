@@ -107,7 +107,15 @@ export class Screens {
     });
     click('btn-gardian', () => { this.renderGardian(); this.show('gardian'); });
     click('btn-gardian-back', () => { this.refreshMenu(); this.show('menu'); });
-    click('btn-camp', () => { this.renderCampagne(); this.show('camp'); });
+    // HISTOIRE lance directement le chapitre : récit animé, puis mission.
+    //
+    // Ce bouton ouvrait la page statique — « un texte, une image, un bouton
+    // pour continuer », ce que le joueur a rejeté. Elle ne s'affiche plus
+    // que quand la campagne est FINIE, pour le dire.
+    click('btn-camp', () => {
+      if (this.game?.campagne?.finie) { this.renderCampagne(); this.show('camp'); return; }
+      this.on.campagne('lu');
+    });
     click('btn-chasse', () => { this.renderChasse(); this.show('chasse'); });
     click('btn-chasse-back', () => { this.refreshMenu(); this.show('menu'); });
     click('btn-convoi', () => { this.renderConvoi(); this.show('convoi'); });
@@ -224,7 +232,11 @@ export class Screens {
       'stranded', 'racing', 'lesson', 'gardian', 'gardianChoice', 'convoi', 'sheet', 'chasse', 'camp']) {
       this.el[k].classList.toggle('hidden', k !== name);
     }
-    this.el.controls.classList.toggle('hidden', name !== 'game');
+    // Les commandes de vol suivent l'écran — SAUF pendant un récit, qui
+    // occupe le canevas comme le jeu mais n'a rien à piloter. Sans cette
+    // exception, `show('game')` les rallumait juste après leur masquage, et
+    // le bouton pause flottait par-dessus le générique.
+    this.el.controls.classList.toggle('hidden', name !== 'game' || this.recitEnCours);
     this.current = name;
     if (name === 'menu') this.refreshMenu();
     this.syncBanner();
@@ -242,13 +254,54 @@ export class Screens {
   }
 
   /** Bouton de tir : visible en patrouille seulement. */
-  setFireVisible(v) { this.el.fire.classList.toggle('hidden', !v); }
+  setFireVisible(v) {
+    const avant = !this.el.fire.classList.contains('hidden');
+    this.el.fire.classList.toggle('hidden', !v);
+    // Replacé à l'apparition : `placerBulles` ne tournait qu'au changement
+    // d'ancre du stick, et le bouton gardait alors sa position CSS — pile
+    // sur le coupe-rayon. Mesuré : ils se recouvraient à 15 px près.
+    if (v && !avant) this.placerBulles();
+  }
 
   /** Canon en surchauffe : le bouton devient rouge et inerte. */
   setFireHot(v) { this.el.fire.classList.toggle('hot', !!v); }
 
+  /**
+   * Jauge de rechargement du souffle, de 0 (vide) à 1 (prêt).
+   *
+   * Sans elle, le joueur appuie sur un bouton qui ne répond pas et croit à
+   * une panne. Le remplissage se lit d'un coup d'œil, sans chiffre.
+   */
+  setFireJauge(v) {
+    // `setProperty` n'existe pas sur le DOM simulé des tests, où `style` est
+    // un objet nu. L'exception cassait la boucle de jeu entière — mesuré,
+    // le vaisseau ne parcourait plus une seule unité.
+    const s = this.el.fire?.style;
+    if (s && typeof s.setProperty === 'function') {
+      s.setProperty('--charge', String(Math.max(0, Math.min(1, v))));
+    }
+  }
+
   /** Module du rayon : visible en expédition, là où le canon ne l'est pas. */
   setBeamVisible(v) { this.el.beamModule?.classList.toggle('hidden', !v); }
+
+  /**
+   * Montre ou cache TOUT ce qui appartient au vol.
+   *
+   * Le récit et l'épilogue occupent l'écran entier : le bouton pause, le
+   * canon et le rayon tracteur y flottaient par-dessus le générique sans
+   * rien commander. Ils ne vivent pas tous dans `game-controls`, d'où ce
+   * point unique — les masquer un par un au fil du code en oubliait
+   * toujours un.
+   */
+  setVolVisible(v) {
+    // Mémorisé : `show('game')` rallume les commandes à chaque appel, et le
+    // récit s'affiche justement sur l'écran « game ».
+    this.recitEnCours = !v;
+    this.el.controls.classList.toggle('hidden', !v);
+    this.el.fire?.classList.toggle('hidden', !v);
+    this.el.beamModule?.classList.toggle('hidden', !v);
+  }
 
   /**
    * État du module du rayon.
@@ -374,6 +427,30 @@ export class Screens {
       const plancher = (window.innerHeight || 900) - haut - 8;
       m.style.top = `${Math.min(y, plancher)}px`;
       m.style.bottom = 'auto';
+    }
+
+    // Le bouton d'action suit la même règle — canon en patrouille, souffle
+    // de coque ailleurs. Il était fixé en bas à GAUCHE : avec le stick du
+    // même côté (le défaut), il se posait dessus et avalait le pilotage.
+    // Mesuré par boot-test : « le stick virtuel ne fait pas bouger le
+    // vaisseau ».
+    const f = this.el.fire;
+    if (f) {
+      const large = f.offsetWidth || 82;
+      const bord = 14;
+      f.style.left = versDroite
+        ? `${(window.innerWidth || 420) - large - bord}px`
+        : `${bord}px`;
+      f.style.right = 'auto';
+      // Au-dessus du coupe-rayon, et SANS le toucher : les deux vivent du
+      // même côté. Mesuré, un décalage de 104 px laissait 15 px entre eux —
+      // le module du rayon fait 110 px de haut et mangeait l'écart. On se
+      // cale donc sur sa hauteur réelle, plus une marge franche.
+      const hf = f.offsetHeight || 82;
+      const hm = m ? (m.offsetHeight || 110) : 110;
+      const yf = ancre.y + (STICK.beamY || 0) - hm / 2 - hf - 18;
+      f.style.top = `${Math.max(8, yf)}px`;
+      f.style.bottom = 'auto';
     }
   }
 

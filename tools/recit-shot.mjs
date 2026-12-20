@@ -112,7 +112,6 @@ const capture = async (nom) => {
 // --- ouvrir l'histoire ------------------------------------------------------
 await ev("document.getElementById('btn-camp').click()");
 await pause(1200);
-await ev("document.querySelector('[data-camp=\"lu\"]')?.click()");
 await pause(900);
 
 console.log('le récit se lance');

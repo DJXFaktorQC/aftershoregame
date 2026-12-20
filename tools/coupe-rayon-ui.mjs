@@ -102,14 +102,25 @@ console.log('\nprésence du bouton');
 // --- le canon et le coupe-rayon ne coexistent jamais -----------------------
 // Ils partagent la même position à l'écran : s'ils s'affichaient ensemble,
 // l'un serait invisible sous l'autre.
+//
+// Ils peuvent désormais COEXISTER : le bouton d'action porte le souffle de
+// coque hors patrouille, et il sert en même temps que le coupe-rayon. Ce
+// qu'on interdit, c'est le recouvrement — mesuré sur les rectangles, pas sur
+// les classes. Au premier jet ils tombaient à 15 px l'un de l'autre.
 console.log('\npas de collision avec le canon');
 {
   const c = await ev(`(() => {
     const b = document.getElementById('beam-module'), f = document.getElementById('btn-fire');
-    return { beam: !b.classList.contains('hidden'), fire: !f.classList.contains('hidden') };
+    const vb = !b.classList.contains('hidden'), vf = !f.classList.contains('hidden');
+    const rb = b.getBoundingClientRect(), rf = f.getBoundingClientRect();
+    const chevauche = vb && vf && !(rb.right <= rf.left || rf.right <= rb.left
+      || rb.bottom <= rf.top || rf.bottom <= rb.top);
+    return { beam: vb, fire: vf, chevauche,
+      ecart: Math.round(Math.min(Math.abs(rb.top - rf.bottom), Math.abs(rf.top - rb.bottom))) };
   })()`);
-  verifier('un seul des deux boutons est affiché', !(c.beam && c.fire),
-    `rayon ${c.beam ? 'visible' : 'caché'}, canon ${c.fire ? 'visible' : 'caché'}`);
+  verifier('les deux boutons ne se recouvrent pas', c.chevauche === false,
+    `rayon ${c.beam ? 'visible' : 'caché'}, action ${c.fire ? 'visible' : 'caché'}`
+    + (c.beam && c.fire ? `, ${c.ecart} px entre eux` : ''));
 }
 
 // --- appuyer coupe réellement le rayon -------------------------------------

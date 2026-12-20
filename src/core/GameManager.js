@@ -2,7 +2,8 @@
 
 import {
   WORLD, MINE, DRONE, COLORS, RESOURCES, TUTORIAL, LESSONS, CONSUMABLE_BY_ID,
-  FUEL, TOWING, RACE, XP, GARDIAN, SHIPS, CONVOI, CHASSE,
+  FUEL, TOWING, RACE, XP, GARDIAN, SHIPS, CONVOI, CHASSE, SOUFFLE,
+  OUVERTURE,
 } from '../config/balance.js';
 import { t } from '../config/i18n.js';
 import { clamp, dist as distance, fmtNum, TAU, rand, mulberry32 } from './util.js';
@@ -125,6 +126,10 @@ export class GameManager {
     // La dernière course : la scène d'ouverture de l'histoire. Inactive
     // partout ailleurs — une course quotidienne ne se fait pas balayer.
     this.ouverture = new OuvertureSystem();
+
+    // Souffle de coque : secondes avant qu'il ne soit prêt. Toujours prêt au
+    // départ — c'est la défense qu'on a même sans un crédit.
+    this.souffleReste = 0;
 
     this.spawn.onSignal = () => {
       this.audio.signal();
@@ -401,6 +406,19 @@ export class GameManager {
   // -------------------------------------------------------------------------
   startRun() {
     this.race = null;              // une expédition normale n'est pas une course
+    // La scène d'ouverture est RENDUE MUETTE ici aussi.
+    //
+    // Elle ne s'éteignait jamais d'elle-même : `active` passait à vrai au
+    // départ et rien ne le remettait à faux. Une fois la phase FINI atteinte,
+    // `blanc()` renvoie 1 — un voile blanc OPAQUE peint par-dessus le monde à
+    // chaque image. Seul `startRace()` la réarmait ; une collecte, elle, ne
+    // passe pas par là. Le joueur lançait donc sa première expédition et
+    // tombait sur un écran entièrement blanc, HUD compris par-dessus — le
+    // monde était bien simulé, simplement masqué.
+    //
+    // On remet à zéro au DÉPART de toute mission, sans se demander dans quel
+    // état la scène s'est arrêtée : c'est ce qui rend la correction solide.
+    this.ouverture.reinitialiser();
     const d = this.save.data;
     // Statistiques : combien de runs sont lancées, avec quel vaisseau et à
     // quel niveau d'équipement. C'est la base de tout le reste.
@@ -795,6 +813,8 @@ export class GameManager {
       p.heading += dt * 2.6;          // la vrille
     }
     this.movedDist += distance(px, py, p.x, p.y);
+    // Le souffle de coque se recharge tout seul, en vol uniquement.
+    if (this.souffleReste > 0) this.souffleReste = Math.max(0, this.souffleReste - dt);
 
     // --- contre-mesure active : les mines s'éloignent ---------------------
     // « Berner » ne suffit pas à les neutraliser : il faut aussi qu'elles
@@ -1036,30 +1056,7 @@ export class GameManager {
       this.vibrate([20, 40, 20]);
 
     } else if (id === 'repulse') {
-      this.beamPause = c.beamPause;
-      const push = (o, scale) => {
-        const d = distance(o.x, o.y, p.x, p.y);
-        if (d > c.radius) return;
-        const f = (1 - d / c.radius) * c.force * scale / Math.max(1, o.mass || 1);
-        o.vx += ((o.x - p.x) / (d || 1)) * f;
-        o.vy += ((o.y - p.y) / (d || 1)) * f;
-      };
-      for (const o of this.loot) push(o, 1);
-      for (const o of this.asteroids) push(o, 0.55);
-      for (const o of this.mines) push(o, 1.4);
-      for (const o of this.drones) push(o, 1.1);
-      // Les projectiles en vol sont balayés eux aussi.
-      for (let i = this.bullets.length - 1; i >= 0; i--) {
-        if (distance(this.bullets[i].x, this.bullets[i].y, p.x, p.y) < c.radius * 0.7) {
-          this.bullets.splice(i, 1);
-        }
-      }
-      this.audio.repulse();
-      this.cam.addShake(11);
-      this.particles.ring(p.x, p.y, c.color, c.radius * 0.42, 0.75, 5);
-      this.particles.spark(p.x, p.y, c.color, 26, 420, 0.6, 2.5);
-      this.hud.flash(t('item.repulse.name'), c.color, 1.3);
-      this.vibrate([40, 30, 60]);
+      this.souffler(c, t('item.repulse.name'), 11);
     }
 
     return true;
@@ -1310,6 +1307,71 @@ export class GameManager {
     this.vibrate([60, 40, 60, 40, 90]);
     this.stats.track('chasse_kill', { nom: bilan.nom, prime: bilan.prime });
     this.onChasseAbattue?.(bilan);
+  }
+
+  /**
+   * Le souffle : tout ce qui est proche est repoussé.
+   *
+   * Partagé par le consommable REPULSE (puissant, payant) et la capacité de
+   * coque (gratuite, moitié moins forte). Un seul chemin pour les deux :
+   * deux copies auraient divergé au premier réglage.
+   *
+   * @param c      { radius, force, beamPause, color, degats? }
+   * @param nom    ce qui s'affiche au HUD
+   * @param shake  secousse de caméra
+   */
+  souffler(c, nom, shake = 11) {
+    const p = this.player;
+    this.beamPause = c.beamPause;
+    const push = (o, scale) => {
+      const d = distance(o.x, o.y, p.x, p.y);
+      if (d > c.radius) return;
+      const f = (1 - d / c.radius) * c.force * scale / Math.max(1, o.mass || 1);
+      o.vx += ((o.x - p.x) / (d || 1)) * f;
+      o.vy += ((o.y - p.y) / (d || 1)) * f;
+    };
+    for (const o of this.loot) push(o, 1);
+    for (const o of this.asteroids) push(o, 0.55);
+    for (const o of this.mines) push(o, 1.4);
+    for (const o of this.drones) push(o, 1.1);
+
+    // Dégâts aux drones, si la capacité en inflige : le souffle de coque
+    // doit pouvoir DÉGAGER, pas seulement bousculer.
+    if (c.degats) {
+      for (let i = this.drones.length - 1; i >= 0; i--) {
+        const d = this.drones[i];
+        if (distance(d.x, d.y, p.x, p.y) > c.radius) continue;
+        d.hp = (d.hp || 0) - c.degats;
+        if (d.hp <= 0) this._droneAbattu(d);
+      }
+    }
+
+    // Les projectiles en vol sont balayés eux aussi.
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      if (distance(this.bullets[i].x, this.bullets[i].y, p.x, p.y) < c.radius * 0.7) {
+        this.bullets.splice(i, 1);
+      }
+    }
+    const teinte = c.color || COLORS.hot;
+    this.audio.repulse();
+    this.cam.addShake(shake);
+    this.particles.ring(p.x, p.y, teinte, c.radius * 0.42, 0.75, 5);
+    this.particles.spark(p.x, p.y, teinte, 26, 420, 0.6, 2.5);
+    if (nom) this.hud.flash(nom, teinte, 1.3);
+    this.vibrate([40, 30, 60]);
+  }
+
+  /**
+   * Le souffle de coque : gratuit, rechargeable, toujours disponible.
+   *
+   * @returns true s'il a été déclenché, false s'il recharge encore
+   */
+  souffleCoque() {
+    if (this.state !== STATE.PLAYING) return false;
+    if (this.souffleReste > 0) return false;
+    this.souffleReste = SOUFFLE.recharge;
+    this.souffler(SOUFFLE, t('hud.souffle'), 8);
+    return true;
   }
 
   couperRayon() {
@@ -1641,6 +1703,31 @@ export class GameManager {
       this.cam.addShake(e.vague.secousse);
       this.vibrate([40, 30, 70]);
       this.audio.alarm();
+
+      // LES AUTRES COUREURS EXPLOSENT. Sans ça ils disparaissaient en
+      // silence d'une image à l'autre — on ne comprenait pas qu'ils venaient
+      // de mourir. C'est le moment où la course devient une catastrophe.
+      const C = OUVERTURE.coureurs;
+      if (C) {
+        const avant = e.index === 0 ? C.n : (C.survivants[e.index - 1] ?? C.n);
+        const apres = C.survivants[Math.min(e.index, C.survivants.length - 1)] ?? 0;
+        const perdus = Math.max(0, avant - apres);
+        const p = this.player;
+        const rng = mulberry32(5150 + e.index);
+        for (let i = 0; i < perdus; i++) {
+          // Autour du joueur : les coureurs suivent le même tracé que lui, et
+          // seuls ceux qu'il peut VOIR comptent — une explosion hors champ
+          // ne raconte rien.
+          const a = rng() * TAU;
+          const d = 220 + rng() * 420;
+          const x = p.x + Math.cos(a) * d;
+          const y = p.y + Math.sin(a) * d;
+          this.particles.spark(x, y, C.reacteur, 30, 520, 0.85, 3);
+          this.particles.ring(x, y, COLORS.hostile, 70, 0.6, 4);
+        }
+        if (perdus > 0) this.audio.explode();
+      }
+
       const messages = ['camp.onde.v1', 'camp.onde.v2', 'camp.onde.v3'];
       this.hud.flash(t(messages[e.index] || messages[2]), COLORS.hostile, 1.8);
       return;

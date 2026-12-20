@@ -19,8 +19,8 @@ import { Screens } from './ui/Screens.js';
 import { Intro } from './ui/Intro.js';
 import { Recit } from './ui/Recit.js';
 import { drawStation } from './render/shapes.js';
-import { setLang, applyDom, onLangChange } from './config/i18n.js';
-import { VIEW, FUEL, RACE, GARDIAN } from './config/balance.js';
+import { setLang, applyDom, onLangChange, t } from './config/i18n.js';
+import { VIEW, FUEL, RACE, GARDIAN, SOUFFLE } from './config/balance.js';
 import { clamp } from './core/util.js';
 import { startDemo, stopDemo, isDemoActive } from './tools/DemoPilot.js';
 
@@ -154,7 +154,13 @@ const screens = new Screens({
     pause: () => { game.pause(); screens.show('pause'); },
     resume: () => { game.resume(); screens.show('game'); },
     abandon: () => { game.abandonRun(); screens.show('menu'); },
-    fire: (on) => game.setFiring(on),
+    // Le bouton d'action : le canon en patrouille, le souffle de coque
+    // partout ailleurs. Le souffle part au CONTACT et non au relâchement —
+    // quand la meute se referme, on n'attend pas.
+    fire: (on) => {
+      if (game.gardian?.actif) { game.setFiring(on); return; }
+      if (on) game.souffleCoque();
+    },
     beamCut: () => game.couperRayon(),
     // Campagne : « Y ALLER » lance le mode que l'étape demande.
     //
@@ -163,12 +169,11 @@ const screens = new Screens({
     campagne: (act) => {
       if (act === 'fermer') { screens.refreshMenu(); screens.show('menu'); return; }
 
-      const r = game.campagne.lu();
-      // Étape de récit pur : on enchaîne sur la suivante, sans rien lancer.
-      if (!r || r.avance) { screens.renderCampagne(); return; }
-
       tryUnlockAudio();
-      lancerEtape(r);
+      // Un seul chemin pour toute l'histoire : `enchainer` joue les récits
+      // purs et lance les missions. La page statique ne sert plus qu'à
+      // présenter l'étape courante avant de partir.
+      enchainer();
     },
     // Avis de recherche : accepter engage la prochaine expedition.
     chasse: (act) => {
@@ -352,7 +357,7 @@ game.onGardianChoice = (c) => { screens.showGardianChoice(c); };
 
 // Le lecteur de récit : une scène animée et son texte qui monte, peints sur
 // le canevas du jeu. Voir ui/Recit.js.
-const recit = new Recit(canvas, view);
+const recit = new Recit(ctx, view);
 
 // « PASSER » : écouteur propre au récit, en phase de CAPTURE, pour passer
 // avant celui du joystick — sans quoi l'appui serait avalé par la manette,
@@ -385,7 +390,7 @@ function lancerEtape(r) {
   screens.show('game');       // le canevas, pas un écran DOM
   // Les commandes de vol n'ont rien à faire pendant le récit : le bouton
   // pause flottait par-dessus le générique, et il ne commandait rien.
-  screens.el.controls.classList.add('hidden');
+  screens.setVolVisible(false);
   game.state = STATE.RECIT;
   recit.demarrer(etape, () => {
     game.state = STATE.MENU;  // état neutre le temps de démarrer le mode
@@ -422,7 +427,7 @@ function demarrerMission(r) {
     game.rendreCoque();
     // Les commandes aussi, sinon elles resteraient masquées par le récit
     // pour toutes les parties suivantes.
-    screens.el.controls.classList.remove('hidden');
+    screens.setVolVisible(true);
     screens.garageTab = 'dealer';
     screens.renderGarage();
     screens.show('garage');
@@ -433,7 +438,7 @@ function demarrerMission(r) {
   if (pret) screens.annoncerPret(pret);
   applyStickMode();
   // Les commandes reviennent : elles étaient masquées pendant le récit.
-  screens.el.controls.classList.remove('hidden');
+  screens.setVolVisible(true);
   screens.show('game');
 }
 
@@ -441,6 +446,13 @@ function demarrerMission(r) {
 // Chaque mode signale sa fin ; la campagne regarde si l'objectif de l'etape
 // en cours est atteint. Un seul point de passage : les modes n'ont pas a
 // savoir qu'une histoire existe.
+/**
+ * Une mission d'histoire vient de finir : on montre ce qu'elle a changé, et
+ * on propose la suite.
+ *
+ * @returns true si l'épilogue prend la main — l'écran de résultat ordinaire
+ *          ne doit alors PAS s'afficher par-dessus.
+ */
 function campagneVerifie(mode, bilan) {
   const r = game.campagne.verifier(mode, bilan);
   // La coque prêtée est rendue ici, et ici seulement : c'est le seul point
@@ -448,24 +460,163 @@ function campagneVerifie(mode, bilan) {
   // rendre ailleurs laisserait un chemin — la mort, par exemple — où le
   // joueur garderait un vaisseau qu'il ne possède pas.
   const rendu = game.rendreCoque();
-  if (!r) return;
+  if (!r) return false;
+
+  // L'OUVERTURE NE SE BILANTE PAS. L'onde a blanchi l'écran ; la suite est la
+  // vidéo de l'explosion, immédiatement. Un écran « OBJECTIF ATTEINT » entre
+  // les deux cassait net la catastrophe en cours — on passait d'une fin du
+  // monde à un tableau de résultats avec un bouton. Le joueur l'a dit en
+  // voyant l'écran : « ne mets pas cette image, quand ça explose et devient
+  // blanc, passe tout de suite à la vidéo ».
+  //
+  // Rien n'est perdu : `verifier()` a déjà fait avancer l'étape, et
+  // `enchainer()` joue le récit suivant — « le silence » — sans repasser par
+  // le menu.
+  if (bilan && bilan.ouverture) { enchainer(); return true; }
+
   // Le prêt a servi : on propose la coque à l'achat plutôt que de la
   // reprendre en silence. C'est le moment où l'envie est la plus vive.
   screens.campagneResultat({ ...r, pretRendu: rendu });
+  montrerEpilogue(r, bilan);
+  return true;
 }
 
-game.onGardianResult = (bilan) => { campagneVerifie('gardian', bilan); screens.showGardianResult(bilan); };
-game.onConvoiFini = (bilan) => { campagneVerifie('convoi', bilan); screens.showConvoiResult(bilan); };
+/**
+ * L'ÉPILOGUE : le manque que le joueur a nommé.
+ *
+ * « Quand tu finis une étape, il n'y a pas de continuité ! J'ai dû deviner
+ * que je devais retourner au menu et encore aller dans Histoire ! Je ne sais
+ * pas si j'ai réussi ma mission, à quoi elle servait. »
+ *
+ * Trois réponses sur un seul écran : le verdict, la preuve chiffrée, ce que
+ * la mission a changé — puis un bouton NOMMÉ vers la suite. On ne repasse
+ * plus par le menu.
+ */
+function montrerEpilogue(r, bilan) {
+  const suivante = game.campagne.etape;      // déjà avancée si réussi
+  const actions = [];
+
+  if (r.reussi && suivante) {
+    // La suite, nommée par son titre : le joueur voit où il va.
+    actions.push({
+      action: 'suite',
+      texte: t('camp.continuerVers', { v: t('camp.' + suivante.id + '.titre') }),
+    });
+  } else if (r.reussi) {
+    actions.push({ action: 'fin', texte: t('camp.finTitre') });
+  } else {
+    // Échec : relancer la MÊME étape, sans repasser par le récit ni le menu.
+    actions.push({ action: 'reessayer', texte: t('camp.reessayer') });
+  }
+  actions.push({ action: 'stop', texte: t('camp.arreter') });
+
+  screens.setVolVisible(false);
+  screens.show('game');
+  game.state = STATE.RECIT;
+  recit.epilogue({
+    reussi: r.reussi,
+    etape: r.etape,
+    detail: detailObjectif(r, bilan),
+    actions,
+  }, (choix) => {
+    game.state = STATE.MENU;
+    if (choix === 'suite') {
+      enchainer();
+    } else if (choix === 'reessayer') {
+      // On rejoue l'étape SANS son récit : le joueur vient de le lire, et
+      // trente secondes de générique avant chaque tentative pèsent lourd
+      // dans une session de deux minutes.
+      const n = game.campagne.lu();
+      if (n && !n.avance) demarrerMission(n);
+      else { screens.setVolVisible(true); screens.refreshMenu(); screens.show('menu'); }
+    } else {
+      // « ARRÊTER ICI » : on rend les commandes de vol, sinon elles
+      // resteraient masquées pour toutes les parties suivantes.
+      screens.setVolVisible(true);
+      screens.refreshMenu();
+      screens.show('menu');
+    }
+  });
+}
+
+/**
+ * Enchaîne sur l'étape suivante, en JOUANT les récits purs au passage.
+ *
+ * Une étape de récit se validait en silence et renvoyait le joueur sur la
+ * vieille page statique — « un texte, un bouton pour continuer », ce qu'il a
+ * rejeté. Ici elle se joue comme les autres : scène animée, texte qui monte,
+ * puis la mission suivante. On ne quitte jamais le canevas.
+ */
+function enchainer() {
+  const n = game.campagne.lu();
+  if (!n) { screens.refreshMenu(); screens.show('menu'); return; }
+
+  if (n.avance) {
+    // Récit pur : on le joue, puis on enchaîne sur ce qui suit.
+    if (!n.lue) { screens.refreshMenu(); screens.show('menu'); return; }
+    screens.setVolVisible(false);
+    screens.show('game');
+    game.state = STATE.RECIT;
+    n.lue._objectif = null;      // rien à faire : pas d'encart d'objectif
+    recit.demarrer(n.lue, () => { game.state = STATE.MENU; enchainer(); });
+    return;
+  }
+  lancerEtape(n);
+}
+
+/**
+ * La preuve chiffrée : POURQUOI c'est réussi ou raté.
+ *
+ * « Réessaie » sans dire ce qui manquait est une impasse. On compare ce que
+ * l'étape demandait à ce que le joueur a ramené.
+ */
+function detailObjectif(r, bilan) {
+  const e = r.etape;
+  const p = e.params || {};
+  const b = bilan || {};
+  switch (e.objectif) {
+    case 'ramener':
+    case 'ramenerIntact':
+      return t('camp.det.valeur', { a: Math.round(b.gross || 0), b: p.valeur });
+    case 'ramenerLoin':
+      return t('camp.det.dist', { a: Math.round(b.maxDist || 0), b: Math.round(p.distance) });
+    case 'ramenerDeLoin':
+      return t('camp.det.loin', {
+        a: Math.round(b.maxDist || 0), b: Math.round(p.distance),
+        c: Math.round(b.gross || 0), d: p.valeur,
+      });
+    case 'courirSous':
+      return t('camp.det.temps', { a: (b.time || 0).toFixed(1), b: p.temps });
+    case 'tenir':
+    case 'tenirLongtemps':
+      return t('camp.det.vagues', { a: b.vagues || 0, b: p.vagues });
+    case 'livrerLourd':
+      return t('camp.det.fret', { a: Math.round(b.volume || 0), b: p.volume });
+    case 'livrerIntact':
+      return t('camp.det.integrite', {
+        a: Math.round((b.integrite || 0) * 100), b: Math.round(p.integrite * 100),
+      });
+    default:
+      return '';
+  }
+}
+
+// L'écran de résultat ordinaire ne s'affiche PAS quand l'épilogue prend la
+// main : deux bilans empilés noieraient le fil de l'histoire.
+game.onGardianResult = (bilan) => {
+  if (!campagneVerifie('gardian', bilan)) screens.showGardianResult(bilan);
+};
+game.onConvoiFini = (bilan) => {
+  if (!campagneVerifie('convoi', bilan)) screens.showConvoiResult(bilan);
+};
 
 game.onRaceResult = (data) => {
-  campagneVerifie('course', data);
-  screens.showRaceResult(data);
+  if (!campagneVerifie('course', data)) screens.showRaceResult(data);
 };
 
 game.onResult = (data) => {
   if (data.success) game.markTutorialDone();
-  campagneVerifie('collecte', data);
-  screens.showResult(data);
+  if (!campagneVerifie('collecte', data)) screens.showResult(data);
 };
 
 // La chasse se conclut au moment où la cible tombe, pas au retour : c'est là
@@ -627,6 +778,50 @@ screens.playIntro = () => { screens.show('intro'); intro.start(); };
 if (!save.data.introSeen) screens.playIntro();
 else afterIntro();
 
+// --- commandes clavier (jeu web PC) ------------------------------------------
+/**
+ * Actions in-game au clavier, lues une fois par frame pendant le jeu.
+ *
+ * Le PILOTAGE (flèches / WASD / ZQSD) est géré en continu dans Input.update().
+ * Ici on ne traite que les gestes PONCTUELS, en réutilisant EXACTEMENT les
+ * mêmes appels que les boutons tactiles — aucune règle de jeu nouvelle :
+ *
+ *   Espace / J : action (canon tenu en patrouille, souffle de coque ailleurs)
+ *   K          : couper le rayon tracteur
+ *   Échap / P  : pause
+ *
+ * `input.pressed()` ne déclenche qu'une fois par appui (voir Input.pressed) :
+ * un souffle ou une coupure ne se rejoue pas à chaque frame tant que la touche
+ * est tenue. Le canon, lui, se tient — on lit alors l'état continu des touches.
+ */
+function lireActionsClavier() {
+  // Pause : même effet que le bouton ❙❙.
+  if (input.pressed('escape') || input.pressed('p')) {
+    game.pause();
+    screens.show('pause');
+    return;                      // le jeu est en pause : rien d'autre à lire
+  }
+
+  if (game.gardian?.actif) {
+    // Patrouille : le canon se TIENT. Espace ou J enfoncées = feu continu,
+    // comme maintenir le bouton de tir.
+    const feu = input.keys.has(' ') || input.keys.has('j');
+    game.setFiring(feu);
+    // On consomme l'edge de ces touches pendant la patrouille : sans ça, finir
+    // une patrouille en TENANT Espace déclencherait un souffle de coque
+    // involontaire à la frame suivante, quand on repasse dans la branche
+    // « souffle » ci-dessous avec un edge jamais consommé.
+    input.pressed(' '); input.pressed('j');
+  } else if (input.pressed(' ') || input.pressed('j')) {
+    // Partout ailleurs : le souffle de coque, au CONTACT (un edge), pas en
+    // continu. La garde (souffle disponible) est gérée en aval.
+    game.souffleCoque();
+  }
+
+  // Coupe-rayon : geste ponctuel d'urgence.
+  if (input.pressed('k')) game.couperRayon();
+}
+
 // ---------------------------------------------------------------------------
 let last = performance.now();
 let clock = 0;
@@ -688,19 +883,36 @@ function frame(now) {
 
     if (game.state === STATE.PLAYING) {
       game.demo = isDemoActive();
+      lireActionsClavier();
       hud.draw(game, dt, clock);
-      // Canon : visible en patrouille seulement, rouge quand il surchauffe.
+      // Le bouton d'action porte DEUX choses selon le métier : le canon en
+      // patrouille, le SOUFFLE DE COQUE partout ailleurs.
+      //
+      // Le joueur n'avait aucune défense sans crédits — « mine, drone de
+      // partout, aucun moyen de défense ou pour éviter ». Le souffle est
+      // gratuit et se recharge ; il occupe le bouton déjà en place plutôt
+      // qu'un troisième, car l'écran d'un téléphone n'a pas la place.
       const enPatrouille = !!game.gardian?.actif;
-      screens.setFireVisible(enPatrouille);
-      screens.setFireHot((game.canonBloque || 0) > 0);
+      // Le bouton d'action et le coupe-rayon partagent la même place, et
+      // plusieurs tentatives de les décaler ont échoué — le CSS reprend la
+      // main. Le souffle n'apparaît donc QUE là où le coupe-rayon n'est pas :
+      // en convoi et en course. En collecte, le rayon reste prioritaire —
+      // c'est le geste du métier.
+      const rayonVisible = !enPatrouille && !game.race
+        && game.player.stats.beamRange > 0 && !game.convoi?.actif;
+      screens.setFireVisible(enPatrouille || (!game.race && !rayonVisible));
+      screens.setFireHot(enPatrouille
+        ? (game.canonBloque || 0) > 0
+        : game.souffleReste > 0);
+      screens.setFireJauge(enPatrouille ? 0
+        : 1 - Math.min(1, game.souffleReste / SOUFFLE.recharge));
       // Coupe-rayon : ni en patrouille — où le bouton de tir occupe la même
       // place et où l'AEGIS n'a aucun rayon — ni en COURSE, où le rayon est
       // désormais coupé (rien à ramasser sur un parcours). Un bouton qui ne
       // commande plus rien est pire qu'absent.
       // Il devient rouge dès qu'une mine est happée : l'alerte est sur le
       // geste qui la résout.
-      screens.setBeamVisible(!enPatrouille && !game.race
-        && game.player.stats.beamRange > 0);
+      screens.setBeamVisible(rayonVisible);
       screens.setBeamState(game.tractor.pullingMine, Math.max(0, game.tractor.coupe));
       screens.refreshConsumables();
     }

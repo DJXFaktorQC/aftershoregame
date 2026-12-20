@@ -805,6 +805,37 @@ export const CONSUMABLES = [
 
 export const CONSUMABLE_BY_ID = Object.fromEntries(CONSUMABLES.map((c) => [c.id, c]));
 
+/**
+ * LE SOUFFLE DE COQUE — la défense qu'on a toujours.
+ *
+ * Le joueur, mot pour mot : « sans aucun équipement ajouté, c'est longggg et
+ * très difficile ! Mine, drone de partout. Aucun moyen de défense ou pour
+ * éviter. »
+ *
+ * Mesuré, il avait raison : loin de la station et la soute pleine — le moment
+ * exact où l'on veut rentrer — on affronte 23 astéroïdes, 8 mines et 6 drones
+ * à la fois, avec un rayon tracteur qui ne gère que 2 mines. Sans crédits, il
+ * n'existait aucune réponse : le REPULSE coûte 620 ¤ l'unité.
+ *
+ * Cette capacité est donc GRATUITE et rechargeable. Volontairement plus
+ * faible que le consommable — moitié moins de portée, moitié moins de force :
+ * elle sauve d'un mauvais pas, elle ne remplace pas l'équipement acheté.
+ */
+export const SOUFFLE = {
+  // 420 et 1050, non 340 et 700 : mesuré, une mine à 150 unités ne reculait
+  // que de 3 unités — le souffle ne dégageait rien et le joueur mourait
+  // quand même. Il faut écarter la meute assez pour reprendre sa course.
+  // Reste nettement sous le consommable (620 / 1350), qui garde son intérêt.
+  radius: 420,
+  force: 1050,
+  beamPause: 0.9,       // le rayon se tait, sinon tout revient aussitôt
+  recharge: 18,         // secondes de rechargement
+  // Dégâts aux drones pris dans le souffle. Assez pour dégager, pas pour
+  // transformer le collecteur en chasseur : abattre reste le métier de la
+  // patrouille et de son canon.
+  degats: 14,
+};
+
 // --- Monde et menace (§7, §34, §35) ---------------------------------------
 // Le joueur doit voir la M`ME portion de monde quel que soit l'appareil.
 // Sans ça, un écran court (navigateur avec barre d'adresse : 644 px de haut
@@ -921,6 +952,36 @@ export const OUVERTURE = {
   // Vaisseaux spectateurs en vol stationnaire. Ils ne font rien — ils
   // regardent. C'est leur présence qui fait la foule.
   spectateurs: { n: 26, rayon: 2600, teinte: '#9fd8ff' },
+  /**
+   * LES AUTRES COUREURS — « c'est une course, où sont les autres ? »
+   *
+   * Ils courent devant et autour du joueur, visibles, avec leurs réacteurs.
+   * Puis l'onde les prend : à la deuxième vague certains explosent, à la
+   * troisième il ne reste personne.
+   *
+   * C'est ce qui fait la différence entre une course qu'on interrompt et une
+   * catastrophe qu'on traverse : on VOIT les autres disparaître.
+   */
+  coureurs: {
+    n: 6,
+    // Chacun sa couleur : six vaisseaux identiques se lisaient comme six
+    // copies du même, et la course paraissait vide malgré le monde.
+    // Teintes choisies hors du vocabulaire du jeu (§20.3) — ni cyan butin,
+    // ni rouge hostile, ni vert structure.
+    teintes: ['#8fd4ff', '#c9a0ff', '#ffd166', '#7dffc4', '#ff9ec7', '#a0b8ff'],
+    reacteur: '#ffb347',
+    // Portes par seconde. L'écart fait la course : certains prennent de
+    // l'avance, d'autres se font rattraper, et le joueur les double.
+    // Calées autour de l'allure du joueur (~0,126 porte/s au bronze) : on en
+    // double certains, d'autres nous doublent. C'est ça, une course.
+    vitesse: [0.100, 0.150],
+    // 150 et non 240 : à 240 la moitié du peloton sortait du cadre, et on ne
+    // croisait qu'un ou deux vaisseaux. L'écran ne fait que 420 de large.
+    ecart: 150,                // dispersion perpendiculaire au tracé
+    // Combien en reste-t-il après chaque vague. La première les secoue sans
+    // en détruire aucun — c'est l'inquiétude ; la suite est la perte.
+    survivants: [6, 3, 0],
+  },
   // Feux d'artifice avant le départ : la course est une fête.
   feux: { n: 3, periode: 2.2, teintes: ['#ffd166', '#ff6fae', '#7fd4ff'] },
 

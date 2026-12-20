@@ -108,16 +108,15 @@ verifier('l\'étape imposée a survécu au rechargement',
   `étape ${avant?.etape} (attendu ${ETAPE_CONVOI} — le convoi)`);
 
 // --- ouvrir l'histoire et partir -------------------------------------------
+// HISTOIRE lance le chapitre DIRECTEMENT : récit animé, puis mission. Il
+// ouvrait auparavant une page statique avec un bouton « Y ALLER » — celle
+// que le joueur a rejetée, et que ce test attendait encore.
 await ev("document.getElementById('btn-camp').click()");
-await new Promise((r) => setTimeout(r, 700));
+await new Promise((r) => setTimeout(r, 1400));
 
-const surCampagne = await ev(
-  "!!document.querySelector('[data-camp=\"lu\"]')");
-verifier('l\'écran d\'histoire s\'ouvre', surCampagne === true,
-  surCampagne ? 'bouton « Y ALLER » présent' : 'écran introuvable');
-
-await ev("document.querySelector('[data-camp=\"lu\"]').click()");
-await new Promise((r) => setTimeout(r, 1200));
+const surCampagne = await ev("!!window.VH?.recit?.actif");
+verifier('le chapitre démarre', surCampagne === true,
+  surCampagne ? 'récit lancé' : 'rien ne se joue');
 
 // Le récit se joue AVANT la mission : une scène animée dont le texte monte.
 // On le passe, comme le ferait un joueur pressé — ce test porte sur le prêt
