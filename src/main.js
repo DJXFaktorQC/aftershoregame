@@ -807,6 +807,11 @@ function lireActionsClavier() {
     // comme maintenir le bouton de tir.
     const feu = input.keys.has(' ') || input.keys.has('j');
     game.setFiring(feu);
+    // On consomme l'edge de ces touches pendant la patrouille : sans ça, finir
+    // une patrouille en TENANT Espace déclencherait un souffle de coque
+    // involontaire à la frame suivante, quand on repasse dans la branche
+    // « souffle » ci-dessous avec un edge jamais consommé.
+    input.pressed(' '); input.pressed('j');
   } else if (input.pressed(' ') || input.pressed('j')) {
     // Partout ailleurs : le souffle de coque, au CONTACT (un edge), pas en
     // continu. La garde (souffle disponible) est gérée en aval.

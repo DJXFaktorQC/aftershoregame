@@ -25,6 +25,7 @@ const input = new Input(el);
 
 const keydown = (key) => (winHandlers.keydown || []).forEach((f) => f({ key, repeat: false }));
 const keyup = (key) => (winHandlers.keyup || []).forEach((f) => f({ key }));
+const blur = () => (winHandlers.blur || []).forEach((f) => f({}));
 
 let echecs = 0;
 const check = (nom, ok) => {
@@ -53,6 +54,28 @@ keydown('escape');
 check('p a un edge', input.pressed('p') === true);
 check('escape a un edge', input.pressed('escape') === true);
 check('p consommée', input.pressed('p') === false);
+
+// Perte de focus (alt-tab) pendant qu'une touche est TENUE : le navigateur
+// envoie 'blur' mais souvent aucun 'keyup' (il part sur l'autre fenêtre). Au
+// retour, ré-appuyer doit redonner un edge — sinon l'action reste muette tant
+// qu'on n'a pas relâché puis re-pressé. Cas limite réel sur PC.
+keydown('k');
+input.pressed('k');            // consommé une fois
+blur();                        // alt-tab, PAS de keyup pour 'k'
+keydown('k');                  // retour dans l'onglet, ré-appui
+check('ré-appui après blur redonne un edge', input.pressed('k') === true);
+keyup('k');
+
+// Patrouille → sortie de patrouille en TENANT la touche : si on lit l'action en
+// continu (keys.has) PUIS qu'on consomme l'edge, la frame suivante ne doit PAS
+// voir d'edge pour cette même touche tenue. C'est ce qui empêche un souffle de
+// coque fantôme au moment où la patrouille se termine.
+keydown(' ');
+const tenueEnPatrouille = input.keys.has(' ');   // lu en continu (= feu)
+input.pressed(' ');                               // consommé comme dans main.js
+check('en continu la touche est bien tenue', tenueEnPatrouille === true);
+check('après consommation, pas d\'edge fantôme', input.pressed(' ') === false);
+keyup(' ');
 
 console.log('');
 console.log(echecs ? '  *** PROBLEME ***' : '  EDGES CLAVIER CORRECTS');

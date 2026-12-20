@@ -48,7 +48,15 @@ export class Input {
     });
     // Perte de focus : arrêt FRANC. Garder la rémanence ferait repartir le
     // vaisseau tout seul au retour dans l'onglet.
-    window.addEventListener('blur', () => { this.keys.clear(); this.stop(); });
+    // On vide AUSSI _consumed : un alt-tab en tenant une touche d'action envoie
+    // 'blur' mais souvent aucun 'keyup' (il part sur l'autre fenêtre). Sans ce
+    // nettoyage, la touche resterait marquée « consommée » et pressed() ne
+    // redonnerait plus d'edge au retour tant qu'on ne l'a pas relâchée.
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this._consumed.clear();
+      this.stop();
+    });
   }
 
   /**
