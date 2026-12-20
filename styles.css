@@ -220,6 +220,25 @@ html, body {
   max-height: 100%;
 }
 
+/* Jeu web paysage : sur un écran large mais PEU HAUT, le menu empilé
+   verticalement doit se resserrer pour tenir sans ascenseur. On compacte le
+   logo et les espacements du menu principal quand la hauteur est limitée ;
+   au-dessus de ce seuil, rien ne change. Ne touche que #screen-menu : les
+   écrans à liste (garage) gardent leur défilement voulu. */
+@media (max-height: 760px) and (orientation: landscape) {
+  #screen-menu .stack {
+    gap: 6px;
+    padding-top: calc(10px + var(--sat));
+    padding-bottom: calc(10px + var(--sab));
+  }
+  /* Logo resserré mais avec une marge basse POSITIVE : en négatif, sa boîte
+     transparente mordait sur le sous-titre « Deux cents ans après l'onde ». */
+  #screen-menu .logo { max-height: 24vh; margin: -4px auto 4px; }
+  #screen-menu .subtitle,
+  #screen-menu .tagline { margin: 2px 0; }
+  #screen-menu .btn { padding-top: 11px; padding-bottom: 11px; }
+}
+
 /* Le logo est une image en vraie transparence : elle porte le titre, le
    vaisseau et l'emblème. En vh pour qu'elle rétrécisse sur un petit écran
    plutôt que de pousser les boutons hors du cadre.
