@@ -115,6 +115,24 @@ verifier('le coupe-rayon est dans l\'écran',
   hud.x >= 0 && hud.x + hud.w <= hud.iw && hud.y >= 0 && hud.y + hud.h <= hud.ih,
   `x ${Math.round(hud.x)} y ${Math.round(hud.y)} (écran ${hud.iw}×${hud.ih})`);
 
+// Le bouton d'action (souffle/canon) : le moteur ne l'affiche qu'en patrouille
+// ou en course, jamais en expédition de collecte. On teste donc son PLACEMENT
+// calculé par Screens.placerBulles() — c'est lui qui le positionne en JS à
+// partir de innerWidth — en le rendant visible et en appelant placerBulles
+// directement, sans dépendre de la frame de jeu (qui le remasquerait).
+const fire = await ev(`(() => {
+  const b = document.getElementById('btn-fire');
+  if (!b) return { ok: false };
+  b.classList.remove('hidden');
+  window.VH.screens.placerBulles();
+  const r = b.getBoundingClientRect();
+  return { x: r.x, y: r.y, w: r.width, h: r.height,
+           iw: window.innerWidth, ih: window.innerHeight };
+})()`);
+verifier('le bouton d\'action tient dans l\'écran paysage',
+  fire.x >= 0 && fire.x + fire.w <= fire.iw && fire.y >= 0 && fire.y + fire.h <= fire.ih,
+  `x ${Math.round(fire.x)} y ${Math.round(fire.y)} ${fire.w}×${fire.h} (écran ${fire.iw}×${fire.ih})`);
+
 {
   await cmd('Page.captureScreenshot', { format: 'png' });
   await pause(150);
