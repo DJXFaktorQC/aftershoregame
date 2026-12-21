@@ -413,15 +413,27 @@ export class Hud {
     ctx.textBaseline = 'top';
     ctx.font = `700 11px ${MONO}`;
 
+    // La TopBar HTML (src/ui/TopBar.js) reprend, en Expédition, les jauges
+    // structure / soute / carburant et la valeur du butin. Quand elle est
+    // active on saute ici ces quatre éléments pour éviter le doublon ; tout
+    // le reste du HUD canvas (cadres d'alerte, avertissements centraux,
+    // signal, distance, démo, flashs) continue de se dessiner.
+    // En patrouille (Gardian) la soute devient la chaleur du canon : la
+    // TopBar ne la couvre pas, donc le HUD canvas garde la main.
+    const patrouille = !!g.gardian?.actif;
+    const htmlBar = this.topbarActive && !patrouille;
+
     // --- structure --------------------------------------------------------
     const barW = Math.min(190, w * 0.44);
     const hp = p.hpRatio;
+    if (!htmlBar) {
     ctx.fillStyle = COLORS.dim;
     ctx.textAlign = 'left';
     ctx.fillText(t('hud.hull'), padX, pad);
     this._bar(padX, pad + 15, barW, 8, hp,
       hp > 0.55 ? COLORS.hull : hp > 0.25 ? COLORS.accent : COLORS.danger,
       hp < 0.25 && Math.sin(time * 12) > 0);
+    }
 
     // --- soute ------------------------------------------------------------
     const load = g.cargo.loadRatio;
@@ -429,7 +441,6 @@ export class Hud {
     // En patrouille, la soute reste vide et le rayon est coupé : la jauge
     // n'apprendrait rien. Le canon prend sa place — c'est la ressource qu'on
     // surveille vraiment quand on se bat.
-    const patrouille = !!g.gardian?.actif;
     if (patrouille) {
       // Maximum lu sur le jeu, pas sur la configuration : les coques de
       // police allongent la jauge, et une barre calée sur la valeur de base
@@ -444,7 +455,7 @@ export class Hud {
       this._segBar(padX, pad + 47, barW, 8, bloque ? 1 : chaud,
         bloque ? COLORS.danger : chaud > 0.75 ? COLORS.accent : COLORS.station,
         bloque && !cl);
-    } else {
+    } else if (!htmlBar) {
 
     // Soute pleine : la jauge clignote, en permanence. L'avertissement ne
     // s'affichait que si le rayon tentait d'attraper quelque chose — un
@@ -470,6 +481,7 @@ export class Hud {
     const fuel = p.fuelRatio;
     const dry = fuel <= 0;
     const lowFuel = fuel <= FUEL.criticalWarn;
+    if (!htmlBar) {
     ctx.font = `700 11px ${MONO}`;
     ctx.fillStyle = dry ? COLORS.hostile : lowFuel ? COLORS.danger
       : fuel <= FUEL.lowWarn ? COLORS.accent : COLORS.dim;
@@ -481,17 +493,20 @@ export class Hud {
       dry ? COLORS.hostile : lowFuel ? COLORS.danger
         : fuel > FUEL.lowWarn ? '#7fd0a8' : COLORS.accent,
       lowFuel && Math.sin(time * 10) > 0);
+    }
 
     // --- valeur + distance ------------------------------------------------
     // Décalé vers le bas : le bouton pause (DOM) occupe le coin haut-droit.
     const ry = pad + PAUSE_CLEARANCE;
     ctx.textAlign = 'right';
+    if (!htmlBar) {
     ctx.font = `700 22px ${MONO}`;
     ctx.fillStyle = COLORS.accent;
     ctx.shadowBlur = g.valuePulse > 0 ? 16 : 0;
     ctx.shadowColor = COLORS.accent;
     ctx.fillText(`¤ ${fmtNum(g.cargo.value)}`, w - 14, ry);
     ctx.shadowBlur = 0;
+    }
 
     const dStation = Math.hypot(p.x, p.y);
     ctx.font = `700 11px ${MONO}`;

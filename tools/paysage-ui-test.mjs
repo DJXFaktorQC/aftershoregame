@@ -117,48 +117,45 @@ const g = await ev(`(() => {
 })()`);
 verifier('le corps du garage est enveloppé par onglet', /g-dealer/.test(g.classe || ''), `classe "${g.classe}"`);
 
-// Scroll X préservé après re-render (simule un achat qui rappelle renderGarage).
-// On pousse le ruban loin, on LIT la position réelle (le scroll-snap peut la
-// recaler), puis on re-render et on vérifie qu'elle est restaurée — pas remise
-// à zéro. Le seuil est relatif à la position lue, pas une valeur en dur liée à
-// la largeur de carte.
-const scroll = await ev(`(() => {
-  const ships = document.querySelector('#garage-body .ships');
-  if (ships) ships.scrollLeft = ships.scrollWidth;  // tout à droite
-  const avant = ships ? ships.scrollLeft : -1;
+// Toute la flotte est visible d'un coup (grille, plus de carrousel) : les 8
+// vaisseaux sont tous présents, et le restent après un re-render (achat).
+const flotte = await ev(`(() => {
+  const n1 = document.querySelectorAll('#garage-body .ships .ship-card').length;
   window.VH.screens.renderGarage();
-  const after = document.querySelector('#garage-body .ships');
-  return { avant, apres: after ? after.scrollLeft : -1 };
+  const n2 = document.querySelectorAll('#garage-body .ships .ship-card').length;
+  return { avant: n1, apres: n2 };
 })()`);
-verifier('le ruban garde sa position après re-render',
-  scroll.avant > 20 && Math.abs(scroll.apres - scroll.avant) <= 30,
-  `avant ${scroll.avant} → après ${scroll.apres}`);
+verifier('toute la flotte est visible (8 vaisseaux, avant et après re-render)',
+  flotte.avant === 8 && flotte.apres === 8, `${flotte.avant} → ${flotte.apres} cartes`);
 
-// Mise en page paysage de la concession : les deux blocs (vitrine/ruban à
-// gauche, fiche stats à droite) doivent se répartir EN LARGEUR — côte à côte,
-// pas empilés en colonne qui laisse du vide latéral.
+// Mise en page de la concession : les VAISSEAUX en haut (ruban sur la largeur),
+// la FICHE technique EN DESSOUS. Les deux blocs sont donc EMPILÉS (le 2e sous
+// le bas du 1er), pas côte à côte. Le ruban doit exploiter la largeur.
 const lay = await ev(`(() => {
   const body = document.getElementById('garage-body');
   const r = body.getBoundingClientRect();
   const blocs = body.querySelectorAll('.g-dealer > div');
-  // Côte à côte = les deux blocs partagent (à peu près) la même ligne : le 2e
-  // commence plus haut que le bas du 1er.
-  let cote = false;
+  // Empilé = le 2e bloc (fiche) commence SOUS le bas du 1er (ruban).
+  let empile = false;
   if (blocs.length >= 2) {
     const a = blocs[0].getBoundingClientRect(), b = blocs[1].getBoundingClientRect();
-    cote = b.left > a.left + 40 && b.top < a.bottom;
+    empile = b.top >= a.bottom - 4;
   }
+  // Le ruban (1er bloc) s'étale sur (presque) toute la largeur du corps.
+  const ruban = blocs[0] ? blocs[0].getBoundingClientRect() : null;
+  const rubanLarge = ruban ? ruban.width / r.width > 0.85 : false;
   const pic = body.querySelector('.ship-card .pic');
   const card = pic ? pic.closest('.ship-card') : null;
   const picR = pic && pic.getBoundingClientRect();
   const cardR = card && card.getBoundingClientRect();
   return { blocW: r.width, iw: window.innerWidth,
            deborde: body.scrollWidth > body.clientWidth + 2,
-           coteACote: cote,
+           empile, rubanLarge,
            nezDepasse: picR && cardR ? picR.top < cardR.top : false };
 })()`);
 verifier('le garage exploite la largeur', lay.blocW / lay.iw > 0.6, `ratio ${(lay.blocW / lay.iw).toFixed(2)}`);
-verifier('la concession répartit vitrine et fiche côte à côte', lay.coteACote, `côte à côte:${lay.coteACote}`);
+verifier('la concession empile vaisseaux (haut) puis fiche (dessous)', lay.empile, `empilé:${lay.empile}`);
+verifier('le ruban de vaisseaux occupe la largeur', lay.rubanLarge, `ruban large:${lay.rubanLarge}`);
 verifier('le garage ne déborde pas en largeur', !lay.deborde, `déborde X:${lay.deborde}`);
 verifier('le nez du vaisseau déborde toujours de sa carte', lay.nezDepasse, `pic.top<card.top:${lay.nezDepasse}`);
 

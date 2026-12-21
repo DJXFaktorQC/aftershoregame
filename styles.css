@@ -173,10 +173,30 @@ html, body {
    et le redéclarer relatif lui faisait perdre son ancrage — l'écran prenait
    alors la hauteur de son contenu (2177 px au lieu de 749) et le garage ne
    défilait plus. L'absolu sert déjà de référence au décor. */
+/* On reste dans le jeu : le monde (station + étoiles en attract) tourne sous le
+   garage, et l'espace anime les côtés hors-champ. Le fond solide opaque de
+   l'écran est donc neutralisé — on laisse voir le canvas. Le décor de hangar,
+   lui, est conservé mais BORNÉ à la bande centrale 1300px (l'atelier là où on
+   travaille), avec son voile qui garde le texte lisible. */
+/* Écrans-panneaux posés sur le monde (ouverts depuis le menu) : fond solide
+   neutralisé pour laisser voir le monde animé et l'espace sur les côtés. Ne
+   PAS toucher les écrans encore couvrants (result/welcome/stranded), dont le
+   canvas est masqué dessous — un fond transparent n'y montrerait que du noir. */
+#screen-garage.solid,
+#screen-racing.solid,
+#screen-chasse.solid,
+#screen-convoi.solid,
+#screen-gardian.solid,
+#screen-sheet.solid,
+#screen-camp.solid { background: transparent; }
 #screen-garage::before {
   content: "";
   position: absolute;
   inset: 0;
+  /* Décor limité à 1300px centrés : au-delà, c'est l'espace qui transparaît. */
+  width: min(100%, 1300px);
+  left: 50%;
+  transform: translateX(-50%);
   background:
     linear-gradient(180deg, rgba(4, 16, 31, 0.62) 0%, rgba(4, 16, 31, 0.50) 40%,
                     rgba(2, 8, 15, 0.78) 100%),
@@ -196,6 +216,10 @@ html, body {
   content: "";
   position: absolute;
   inset: 0;
+  /* Décor borné à 1300px centrés, comme le garage : l'espace transparaît au-delà. */
+  width: min(100%, 1300px);
+  left: 50%;
+  transform: translateX(-50%);
   background:
     linear-gradient(180deg, rgba(4, 16, 31, 0.66) 0%, rgba(4, 16, 31, 0.54) 40%,
                     rgba(2, 8, 15, 0.82) 100%),
@@ -246,7 +270,7 @@ html, body {
    grandes sections deviennent des cellules. Ne touche PAS le `.stack` global :
    les autres écrans gardent leur gabarit. */
 #screen-menu > .stack {
-  max-width: min(92vw, 900px);
+  max-width: min(92vw, 1300px);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px 12px;
@@ -455,12 +479,40 @@ html, body {
 .scroll { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 16px; }
 .section-title { font-size: 10px; letter-spacing: 0.24em; color: var(--cyan); margin-bottom: 8px; }
 
-/* Jeu web paysage : le garage occupait toute la largeur mais empilait ses
-   deux blocs (vitrine/ruban puis fiche) en une colonne qui laissait du vide à
-   droite. On répartit chaque comptoir en deux colonnes côte à côte. Les
-   wrappers `.g-<tab>` sont posés par renderGarage(). On ne touche ni au ruban
-   `.ships` ni au débordement du nez : largeur de carte fixée plus bas. */
-#garage-body > .g-dealer,
+/* Plafond de largeur des écrans hors-jeu : sur un grand moniteur, le garage et
+   les écrans à liste s'étalaient jusqu'aux bords (boutons et rangées trop
+   larges). On centre leur contenu à 1300px, avec du vide égal de chaque côté.
+   On borne les enfants directs (barres haut/bas, onglets, corps) plutôt que
+   l'écran lui-même, pour que le FOND solide, lui, couvre toujours tout l'écran.
+   Le menu a son propre plafond (`#screen-menu > .stack`). */
+#screen-garage > .bar,
+#screen-garage > .gtabs,
+#screen-garage > #garage-body,
+#screen-garage > .bar.bottom,
+#screen-racing > .bar,
+#screen-racing > #racing-body,
+#screen-chasse > .bar,
+#screen-chasse > #chasse-body,
+#screen-convoi > .bar,
+#screen-convoi > #convoi-body,
+#screen-gardian > .bar,
+#screen-gardian > #gardian-body {
+  width: 100%;
+  max-width: 1300px;
+  margin-inline: auto;
+}
+
+/* Concession : les VAISSEAUX en haut (ruban de toute la flotte sur la largeur),
+   la FICHE technique du vaisseau actif en dessous. Empilé, pas côte à côte :
+   le ruban respire sur toute la largeur et la fiche se lit dessous. */
+#garage-body > .g-dealer {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Pièces et ravitaillement : deux blocs côte à côte (AMÉLIORATIONS | MODULES,
+   carburant | coque). Les wrappers `.g-<tab>` sont posés par renderGarage(). */
 #garage-body > .g-parts,
 #garage-body > .g-fuel {
   display: grid;
@@ -474,15 +526,28 @@ html, body {
   max-width: 720px;
   margin-inline: auto;
 }
-/* Cartes du ruban à largeur fixe : toute la flotte défile, chaque vaisseau
-   garde une vignette confortable. On conserve `padding-top` de `.ships` et le
-   `margin-top` négatif du portrait (le nez déborde) définis plus bas. */
-#garage-body .ships .ship-card {
-  flex: 0 0 auto;
-  width: 160px;
-  min-width: 160px;
+/* Dans le garage, on veut voir TOUTE la flotte d'un coup, pas un carrousel qui
+   défile. On transforme le ruban en GRILLE qui passe à la ligne : les 8
+   vaisseaux se répartissent sur une ou deux rangées selon la largeur, rien
+   n'est caché. On annule le défilement horizontal et le scroll-snap du ruban
+   mobile. Le `row-gap` généreux réserve la place du nez qui déborde (margin-top
+   négatif du portrait) sur CHAQUE rangée, pas seulement la première. */
+#garage-body .ships {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 46px 10px;
+  overflow-x: visible;
+  scroll-snap-type: none;
+  padding-top: 46px;
 }
-/* Sur écran peu haut, deux colonnes serrées pour éviter tout débordement. */
+#garage-body .ships .ship-card {
+  width: auto;
+  min-width: 0;
+  scroll-snap-align: none;
+}
+/* Les points de position du carrousel n'ont plus de sens quand tout est visible. */
+#garage-body .g-dealer .ships-dots { display: none; }
+/* Sur écran peu haut, espacements serrés pour éviter tout débordement. */
 @media (max-height: 760px) and (orientation: landscape) {
   #garage-body > .g-dealer,
   #garage-body > .g-parts,
@@ -992,6 +1057,142 @@ html, body {
 /* ------------------------------ in-game ---------------------------------- */
 #game-controls { position: absolute; inset: 0; pointer-events: none; z-index: 25; }
 #btn-pause { position: absolute; top: calc(10px + var(--sat)); right: calc(10px + var(--sar)); opacity: 0.65; }
+
+/* ======================= TopBar néon (Expédition) =======================
+   Barre HTML/CSS/SVG branchée aux vraies données du jeu (src/ui/TopBar.js).
+   Néon fin : fines bordures cyan, jauges segmentées, fond translucide.
+   Couleurs imposées : coque=vert, carburant=orange, soute=violet,
+   butin=jaune solaire. Visible uniquement en Expédition ; dans les autres
+   modes elle reste .hidden et le HUD canvas prend le relais.
+   Quand elle est active, elle masque le vieux #btn-pause (doublon). */
+.topbar {
+  --tb-cyan: #35e0ff;
+  --tb-coque: #4ef08a;
+  --tb-fuel: #ff9a3c;
+  --tb-soute: #b36bff;
+  --tb-butin: #ffd84a;
+  pointer-events: auto;
+  position: absolute;
+  top: calc(8px + var(--sat));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(96vw, 1300px);
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 7px 10px;
+  box-sizing: border-box;
+  font-family: var(--mono);
+  color: #cfeefc;
+  background: linear-gradient(180deg,
+    rgba(6, 18, 26, 0.82), rgba(4, 11, 18, 0.72));
+  border: 1px solid rgba(53, 224, 255, 0.45);
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px rgba(53, 224, 255, 0.08) inset,
+    0 0 14px rgba(53, 224, 255, 0.18),
+    0 4px 18px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.topbar.hidden { display: none; }
+/* Quand la TopBar est affichée, on efface le bouton pause canvas-adjacent
+   pour éviter deux pauses. (#btn-pause vit dans le même #game-controls.) */
+#game-controls:has(> .topbar:not(.hidden)) #btn-pause { display: none; }
+
+.tb-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 8px;
+  border-left: 1px solid rgba(53, 224, 255, 0.14);
+}
+.tb-cell:first-child { border-left: none; }
+.tb-cell--value { flex: 0 0 auto; }
+
+.tb-ico {
+  width: 20px; height: 20px;
+  flex: 0 0 auto;
+  opacity: 0.92;
+}
+.tb-cell[data-tb="coque"] .tb-ico { color: var(--tb-coque); }
+.tb-cell[data-tb="carburant"] .tb-ico { color: var(--tb-fuel); }
+.tb-cell[data-tb="soute"] .tb-ico { color: var(--tb-soute); }
+.tb-cell[data-tb="butin"] .tb-ico { color: var(--tb-butin); }
+
+.tb-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.tb-label {
+  font-size: 8.5px;
+  letter-spacing: 0.18em;
+  color: #7fb8cc;
+  line-height: 1;
+}
+.tb-val { font-size: 12px; font-weight: 700; color: #eaffff; line-height: 1; white-space: nowrap; }
+.tb-val b { font-size: 13px; }
+.tb-val small { font-size: 9px; color: #8fb6c6; font-weight: 400; }
+.tb-val--big { font-size: 14px; color: var(--tb-butin); text-shadow: 0 0 8px rgba(255, 216, 74, 0.35); }
+.tb-val--big b { font-size: 15px; }
+
+/* Jauge segmentée : fond rainuré (segments) + remplissage coloré. */
+.tb-gauge {
+  position: relative;
+  height: 5px;
+  margin-top: 1px;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(255, 255, 255, 0.10) 0 7px,
+      transparent 7px 9px),
+    rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.tb-gauge > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  border-radius: 3px;
+  transition: transform 0.25s ease-out, background 0.3s;
+}
+#tb-coque-fill { background: linear-gradient(90deg, #2bbd63, var(--tb-coque)); box-shadow: 0 0 6px rgba(78, 240, 138, 0.5); }
+#tb-fuel-fill  { background: linear-gradient(90deg, #d9701f, var(--tb-fuel)); box-shadow: 0 0 6px rgba(255, 154, 60, 0.5); }
+#tb-soute-fill { background: linear-gradient(90deg, #7d3fd1, var(--tb-soute)); box-shadow: 0 0 6px rgba(179, 107, 255, 0.5); }
+
+/* Bouton pause intégré, style néon. */
+.tb-pause {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 32px; height: 32px;
+  display: grid; place-items: center;
+  padding: 0;
+  cursor: pointer;
+  color: var(--tb-cyan);
+  background: rgba(53, 224, 255, 0.08);
+  border: 1px solid rgba(53, 224, 255, 0.4);
+  border-radius: 7px;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.tb-pause:hover,
+.tb-pause:active { background: rgba(53, 224, 255, 0.18); box-shadow: 0 0 10px rgba(53, 224, 255, 0.4); }
+.tb-pause svg { width: 16px; height: 16px; }
+
+/* Alertes critiques : la cellule pulse quand la ressource est basse. */
+.tb-cell.tb-alert { animation: tb-pulse 0.9s ease-in-out infinite; }
+.tb-cell.tb-alert .tb-val b { color: #ff5d5d; }
+@keyframes tb-pulse {
+  0%, 100% { background: transparent; }
+  50% { background: rgba(255, 60, 60, 0.14); }
+}
+
+/* Compact : sur petit écran on resserre et on raccourcit les libellés. */
+@media (max-width: 560px) {
+  .topbar { gap: 4px; padding: 6px 7px; }
+  .tb-cell { gap: 5px; padding: 2px 5px; }
+  .tb-ico { width: 17px; height: 17px; }
+  .tb-label { font-size: 7.5px; letter-spacing: 0.1em; }
+}
 /* PURGER reste du côté de la main qui pilote : on l'utilise entre deux
    manœuvres, jamais en pleine esquive, contrairement au nitro. Les deux
    groupes de boutons sont ainsi de part et d'autre et ne se gênent pas. */

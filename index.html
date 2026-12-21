@@ -22,6 +22,45 @@
 
     <!-- ================= HUD boutons ================= -->
     <div id="game-controls" class="hidden">
+      <!-- TopBar néon (Expédition) : jauges segmentées branchées aux vraies
+           données du jeu, mises à jour par src/ui/TopBar.js. Masquée hors
+           Expédition ; le HUD canvas prend le relais dans les autres modes. -->
+      <div id="topbar" class="topbar hidden" aria-hidden="true">
+        <div class="tb-cell" data-tb="coque">
+          <svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 7 L17 20 L7 20 L4 7 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 2 L12 20 M4 7 L20 7" stroke="currentColor" stroke-width="1.4" opacity="0.6"/></svg>
+          <div class="tb-body">
+            <span class="tb-label" data-i18n="hud.hull">COQUE</span>
+            <span class="tb-val"><b id="tb-coque-val">100</b>%</span>
+            <div class="tb-gauge"><i id="tb-coque-fill"></i></div>
+          </div>
+        </div>
+        <div class="tb-cell" data-tb="carburant">
+          <svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="10" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 8 L18 8 L18 16 Q18 18 16 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="6" y="5" width="6" height="5" fill="currentColor" opacity="0.5"/></svg>
+          <div class="tb-body">
+            <span class="tb-label" data-i18n="hud.fuel">CARBURANT</span>
+            <span class="tb-val"><b id="tb-fuel-val">100</b>%</span>
+            <div class="tb-gauge"><i id="tb-fuel-fill"></i></div>
+          </div>
+        </div>
+        <div class="tb-cell" data-tb="soute">
+          <svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 7 L12 12 L21 7 M12 12 L12 22" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.6"/></svg>
+          <div class="tb-body">
+            <span class="tb-label" data-i18n="hud.cargo">SOUTE</span>
+            <span class="tb-val"><b id="tb-soute-val">0</b><small id="tb-soute-cap">/280</small></span>
+            <div class="tb-gauge"><i id="tb-soute-fill"></i></div>
+          </div>
+        </div>
+        <div class="tb-cell tb-cell--value" data-tb="butin">
+          <svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 6 L4 14 Q4 17 12 17 Q20 17 20 14 L20 6 M4 10 Q4 13 12 13 Q20 13 20 10" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <div class="tb-body">
+            <span class="tb-label">BUTIN</span>
+            <span class="tb-val tb-val--big"><b id="tb-butin-val">0</b> CR</span>
+          </div>
+        </div>
+        <button id="tb-pause" class="tb-pause" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>
+        </button>
+      </div>
       <button id="btn-pause" class="icon-btn" aria-label="Pause">❙❙</button>
       <div id="consumables"></div>
       <!-- Canon de patrouille : visible en Gardian uniquement. Placé du côté

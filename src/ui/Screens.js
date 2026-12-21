@@ -127,6 +127,8 @@ export class Screens {
     click('btn-resume', () => this.on.resume());
     click('btn-abandon', () => this.on.abandon());
     click('btn-pause', () => this.on.pause());
+    // Bouton pause intégré à la TopBar néon (Expédition). Même action.
+    click('tb-pause', () => this.on.pause());
     click('btn-records', () => {
       this.el.panelSettings.classList.add('hidden');
       this.el.panelRecords.classList.toggle('hidden');
@@ -245,12 +247,19 @@ export class Screens {
   /** Vrai si un écran opaque recouvre entièrement le jeu : inutile — et
    *  coûteux en batterie — de continuer à dessiner le monde derrière. */
   get coversWorld() {
-    return this.current === 'garage' || this.current === 'result'
+    // On reste dans le jeu : les écrans ouverts DEPUIS LE MENU (garage, gardian,
+    // campagne, chasse, convoi, racing, et la fiche vaisseau ouverte depuis le
+    // garage) sont des PANNEAUX posés sur le monde. Le monde tourne en mode
+    // attract (station + étoiles, branche MENU de la boucle) derrière le panneau
+    // centré à 1300px, et l'espace anime les côtés hors-champ.
+    //
+    // Restent couvrants les écrans liés à une RUN en cours, où le monde derrière
+    // n'est pas l'attract mais l'état de jeu : fin de run, panne sèche, accueil.
+    // Leur conversion demande un choix de design distinct (que montrer derrière
+    // un écran de fin de run ?) — traités à part.
+    return this.current === 'result'
       || this.current === 'welcome' || this.current === 'intro'
-      || this.current === 'stranded' || this.current === 'racing'
-      || this.current === 'gardian' || this.current === 'convoi'
-      || this.current === 'sheet' || this.current === 'chasse'
-      || this.current === 'camp';
+      || this.current === 'stranded';
   }
 
   /** Bouton de tir : visible en patrouille seulement. */
@@ -953,19 +962,14 @@ export class Screens {
     }).join('');
 
     this.el.garageTabs.innerHTML = onglets;
-    // Position horizontale du ruban avant reconstruction : un achat rappelle
-    // renderGarage() et refait tout le DOM ; sans ça, le carrousel revenait au
-    // premier vaisseau et le joueur perdait sa place dans la flotte.
-    const rubanX = this.el.garageBody.querySelector('.ships')?.scrollLeft ?? 0;
     // Chaque comptoir est enveloppé dans un wrapper de classe (`g-dealer`…)
     // pour que le CSS cible chaque métier séparément sans toucher les autres.
     this.el.garageBody.innerHTML =
       `<div class="g-${this.garageTab}">${vues[this.garageTab] || vues.dealer}</div>`;
     // Chaque comptoir repart du haut : on arrive sur son titre, pas au milieu
-    // de la page précédente. Mais le ruban, lui, retrouve sa position X.
+    // de la page précédente. (La flotte est une grille entièrement visible, il
+    // n'y a plus de position de défilement horizontal à préserver.)
     this.el.garageBody.scrollTop = 0;
-    const ruban = this.el.garageBody.querySelector('.ships');
-    if (ruban) ruban.scrollLeft = rubanX;
   }
 
   /**
