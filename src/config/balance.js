@@ -806,6 +806,21 @@ export const CONSUMABLES = [
 export const CONSUMABLE_BY_ID = Object.fromEntries(CONSUMABLES.map((c) => [c.id, c]));
 
 /**
+ * Raccourcis clavier des consommables, pour le jeu web PC (§ interface paysage).
+ * Touche (minuscule, comme Input les stocke) → id du consommable à activer.
+ * Un appui = une activation (edge), géré par input.pressed() dans main.js.
+ *
+ * Espace n'est PAS ici : il reste le SOUFFLE DE COQUE (et le tir du canon en
+ * patrouille). Le coupe-rayon garde sa touche K. Mettre un consommable sur
+ * Espace écraserait une défense déjà en place.
+ */
+export const TOUCHES_CONSOMMABLES = {
+  z: 'nitro',    // Boost
+  x: 'decoy',    // Leurre
+  c: 'repulse',  // Repulse
+};
+
+/**
  * LE SOUFFLE DE COQUE — la défense qu'on a toujours.
  *
  * Le joueur, mot pour mot : « sans aucun équipement ajouté, c'est longggg et

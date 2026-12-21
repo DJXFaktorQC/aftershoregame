@@ -21,7 +21,7 @@ import { Intro } from './ui/Intro.js';
 import { Recit } from './ui/Recit.js';
 import { drawStation } from './render/shapes.js';
 import { setLang, applyDom, onLangChange, t } from './config/i18n.js';
-import { VIEW, FUEL, RACE, GARDIAN, SOUFFLE } from './config/balance.js';
+import { VIEW, FUEL, RACE, GARDIAN, SOUFFLE, TOUCHES_CONSOMMABLES } from './config/balance.js';
 import { clamp } from './core/util.js';
 import { startDemo, stopDemo, isDemoActive } from './tools/DemoPilot.js';
 
@@ -828,6 +828,16 @@ function lireActionsClavier() {
 
   // Coupe-rayon : geste ponctuel d'urgence.
   if (input.pressed('k')) game.couperRayon();
+
+  // Consommables au clavier (Z=Boost, X=Leurre, C=Repulse) : même effet qu'un
+  // clic sur la bulle. Un appui = une activation (edge), et useConsumable gère
+  // la garde (en avoir en stock). On rafraîchit les bulles seulement si une
+  // charge a réellement été dépensée, comme le fait le clic (on.useItem).
+  for (const touche in TOUCHES_CONSOMMABLES) {
+    if (input.pressed(touche) && game.useConsumable(TOUCHES_CONSOMMABLES[touche])) {
+      screens.refreshConsumables(true);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

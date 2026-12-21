@@ -2,7 +2,7 @@
 
 import {
   SHIPS, UPGRADES, MODULES, CONSUMABLES, FUEL, TOWING, COLORS, REPAIR, RACE,
-  GARDIAN, STICK, CONVOI, LIGNEE_COLORS, CHASSE,
+  GARDIAN, STICK, CONVOI, LIGNEE_COLORS, CHASSE, TOUCHES_CONSOMMABLES,
 } from '../config/balance.js';
 import { computeStats } from '../entities/Player.js';
 import { offresConvoi } from '../systems/ConvoiSystem.js';
@@ -16,6 +16,12 @@ import { BANNER_SCREENS } from '../config/ads.js';
 import { DEV_TOOLS } from '../config/build.js';
 
 const $ = (id) => document.getElementById(id);
+
+// Table inverse de TOUCHES_CONSOMMABLES : id du consommable → lettre AFFICHÉE
+// sur la bulle (majuscule). Utilisée pour le badge <kbd> des raccourcis PC.
+const TOUCHE_PAR_ITEM = Object.fromEntries(
+  Object.entries(TOUCHES_CONSOMMABLES).map(([k, id]) => [id, k.toUpperCase()]),
+);
 
 // Drapeaux dessinés en SVG et non en emoji : Windows n'a pas de glyphes de
 // drapeaux et afficherait « FR » / « GB » en toutes lettres. Le SVG rend
@@ -522,9 +528,15 @@ export class Screens {
 
     this.el.items.innerHTML = CONSUMABLES.map((c, i) => {
       if (counts[i] <= 0) return '';
+      // Lettre du raccourci clavier (PC) : affichée dans un <kbd>, masqué sur
+      // tactile par CSS (@media hover/pointer). Le aria-label la nomme aussi,
+      // pour que la touche soit connue au lecteur d'écran.
+      const touche = TOUCHE_PAR_ITEM[c.id];
+      const kbd = touche ? `<kbd class="hotkey">${touche}</kbd>` : '';
+      const nomTouche = touche ? ` (${touche})` : '';
       return `<button class="item-btn" data-use="${c.id}" style="color:${c.color}"
-                      aria-label="${t('item.' + c.id + '.name')}">
-        ${ITEM_ICONS[c.id] || c.glyph}<span class="n">${counts[i]}</span>
+                      aria-label="${t('item.' + c.id + '.name')}${nomTouche}">
+        ${ITEM_ICONS[c.id] || c.glyph}<span class="n">${counts[i]}</span>${kbd}
       </button>`;
     }).join('');
     // Les boutons viennent d'être recréés : replacer sur le cercle. Sans ça,
