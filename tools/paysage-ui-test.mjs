@@ -252,6 +252,38 @@ verifier('le menu reste borné sur grand écran',
 }
 await cmd('Emulation.clearDeviceMetricsOverride', {});
 
+// === MONDE VIVANT SOUS LES ÉCRANS DE FIN ====================================
+// On reste dans le jeu : les écrans de fin de run (résultat, panne sèche,
+// accueil) ne couvrent plus le monde — l'ATTRACT (station qui tourne) se
+// dessine derrière, comme au menu. coversWorld ne doit donc PLUS les couvrir,
+// et showsAttract doit être vrai pour eux. Seule l'intro reste couvrante.
+console.log('\n  — monde vivant sous les écrans de fin —');
+const monde = await ev(`(() => {
+  const s = window.VH.screens;
+  const etat = (ecran) => { s.show(ecran); return {
+    coversWorld: s.coversWorld, showsAttract: s.showsAttract,
+    canvasVisible: getComputedStyle(document.querySelector('canvas')).visibility !== 'hidden',
+  }; };
+  const out = {
+    result: etat('result'), stranded: etat('stranded'), welcome: etat('welcome'),
+    intro: etat('intro'), menu: etat('menu'),
+  };
+  s.show('menu');
+  return out;
+})()`);
+verifier('résultat : attract derrière, canvas visible, non couvert',
+  !monde.result.coversWorld && monde.result.showsAttract && monde.result.canvasVisible,
+  JSON.stringify(monde.result));
+verifier('panne sèche : attract derrière, canvas visible, non couvert',
+  !monde.stranded.coversWorld && monde.stranded.showsAttract && monde.stranded.canvasVisible,
+  JSON.stringify(monde.stranded));
+verifier('accueil : attract derrière, canvas visible, non couvert',
+  !monde.welcome.coversWorld && monde.welcome.showsAttract && monde.welcome.canvasVisible,
+  JSON.stringify(monde.welcome));
+verifier("l'intro reste couvrante (scène plein écran)",
+  monde.intro.coversWorld && !monde.intro.showsAttract,
+  JSON.stringify(monde.intro));
+
 verifier('aucune exception JavaScript', erreurs.length === 0, erreurs[0] || 'console propre');
 
 ws.close(); ch.kill();

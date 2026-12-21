@@ -871,7 +871,14 @@ function frame(now) {
 
   renderer.clear();
 
-  if (game.state === STATE.MENU) {
+  // L'attract (station qui tourne, étoiles) se dessine au menu ET derrière les
+  // écrans de fin de run (résultat, panne sèche, accueil) : « on reste dans le
+  // jeu ». Montrer l'état figé du vol derrière un écran de fin n'aurait pas de
+  // sens (épave, position de mort) — l'attract est calme et cohérent avec le
+  // menu. Les panneaux de fin sont centrés à 1300px, l'espace anime les côtés.
+  const attract = game.state === STATE.MENU || screens.showsAttract;
+
+  if (attract) {
     // Mode attract : la station tourne doucement dans le vide.
     cam.x = Math.cos(clock * 0.09) * 260;
     cam.y = Math.sin(clock * 0.07) * 220;

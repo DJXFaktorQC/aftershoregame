@@ -253,13 +253,23 @@ export class Screens {
     // attract (station + étoiles, branche MENU de la boucle) derrière le panneau
     // centré à 1300px, et l'espace anime les côtés hors-champ.
     //
-    // Restent couvrants les écrans liés à une RUN en cours, où le monde derrière
-    // n'est pas l'attract mais l'état de jeu : fin de run, panne sèche, accueil.
-    // Leur conversion demande un choix de design distinct (que montrer derrière
-    // un écran de fin de run ?) — traités à part.
+    // Les écrans de fin de run (résultat, panne sèche, accueil) ne couvrent
+    // plus le monde : on y montre l'ATTRACT (station qui tourne), comme au
+    // menu — « on reste dans le jeu ». Voir showsAttract ci-dessous et la
+    // branche d'attract de la boucle (main.js). Seule l'intro reste couvrante :
+    // c'est une scène animée plein écran, pas un panneau posé sur le monde.
+    return this.current === 'intro';
+  }
+
+  /** Vrai si l'écran affiché est un écran de fin de run / d'accueil, pour
+   *  lequel la boucle dessine l'ATTRACT (station + étoiles) à la place de
+   *  l'état de jeu figé. Le menu a déjà sa propre branche (game.state=MENU) ;
+   *  ici on couvre les écrans où game.state n'est pas MENU mais où montrer le
+   *  dernier instant du vol n'aurait pas de sens (épave, position de mort). */
+  get showsAttract() {
     return this.current === 'result'
-      || this.current === 'welcome' || this.current === 'intro'
-      || this.current === 'stranded';
+      || this.current === 'stranded'
+      || this.current === 'welcome';
   }
 
   /** Bouton de tir : visible en patrouille seulement. */
