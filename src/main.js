@@ -15,6 +15,7 @@ import { STATS_URL, STATS_VERSION } from './config/stats.js';
 import { DEV_TOOLS } from './config/build.js';
 import { Renderer } from './render/Renderer.js';
 import { Hud } from './render/Hud.js';
+import { TopBar } from './ui/TopBar.js';
 import { Screens } from './ui/Screens.js';
 import { Intro } from './ui/Intro.js';
 import { Recit } from './ui/Recit.js';
@@ -129,6 +130,11 @@ adProvider.init().then(async (dispo) => {
 });
 const input = new Input(canvas);
 const hud = new Hud(ctx, view);
+// TopBar néon (Expédition) : barre d'état HTML branchée aux vraies données.
+// Elle pose hud.topbarActive pour que le HUD canvas saute ses jauges
+// redondantes. Absente du DOM dans les tests logiques (Node) : on protège.
+const topbarEl = (typeof document !== 'undefined') && document.getElementById('topbar');
+const topbar = topbarEl ? new TopBar(topbarEl, hud) : null;
 const renderer = new Renderer(ctx, view);
 
 // Statistiques de jeu : inertes tant que STATS_URL est vide (Android, tests).
@@ -886,6 +892,11 @@ function frame(now) {
     if (game.state === STATE.PLAYING) {
       game.demo = isDemoActive();
       lireActionsClavier();
+      // TopBar néon (Expédition) : décide de l'affichage, pousse les vraies
+      // valeurs et pose hud.topbarActive AVANT hud.draw, pour que le HUD
+      // canvas saute ses jauges redondantes dans la même frame.
+      if (topbar) topbar.update(game);
+      else hud.topbarActive = false;
       hud.draw(game, dt, clock);
       // Le bouton d'action porte DEUX choses selon le métier : le canon en
       // patrouille, le SOUFFLE DE COQUE partout ailleurs.
@@ -939,7 +950,7 @@ requestAnimationFrame(frame);
 
 // Utile pendant l'équilibrage.
 window.VH = {
-  game, save, economy, audio, screens, view, canvas, cam, ads, renderer, hud, input, xp,
+  game, save, economy, audio, screens, view, canvas, cam, ads, renderer, hud, topbar, input, xp,
   recit,
   play: () => { game.startRun(); screens.show('game'); },
 };
