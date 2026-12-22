@@ -83,8 +83,15 @@ console.log('\nil faut la chercher');
   for (const sc of [0, 4]) {
     const p = positionAnnoncee(a, sc);
     const ecart = Math.hypot(p.x - a.x, p.y - a.y);
-    verifier(`scanner ${sc} : le point annoncé n'est pas la cible`,
-      ecart > 100, `${ecart.toFixed(0)} u d'écart, zone de ${p.r.toFixed(0)} u`);
+    // Le point annoncé est décalé du vrai (sinon le scanner donnerait la
+    // réponse) mais reste DANS la zone affichée. Le décalage se mesure en
+    // fraction du rayon, pas en unités fixes : à fort scanner la zone est
+    // petite, et 100 u d'écart y seraient impossibles. Le code garantit un
+    // décalage de 0,35 à 0,85 rayon ; on vérifie cette propriété-là.
+    verifier(`scanner ${sc} : le point annoncé est décalé de la cible`,
+      ecart >= p.r * 0.3, `${ecart.toFixed(0)} u d'écart (${(ecart / p.r * 100).toFixed(0)} % du rayon ${p.r.toFixed(0)} u)`);
+    verifier(`scanner ${sc} : mais il reste dans la zone annoncée`,
+      ecart <= p.r, `${ecart.toFixed(0)} u ≤ ${p.r.toFixed(0)} u`);
   }
   verifier('le scanner resserre vraiment la zone',
     rayonRecherche(4) < rayonRecherche(0) * 0.5,
