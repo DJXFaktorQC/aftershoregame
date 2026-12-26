@@ -278,7 +278,27 @@ export class GameManager {
     return rendu;
   }
 
+  /**
+   * Éteint tous les modes sauf celui qu'on garde.
+   *
+   * Chaque mode porte un drapeau (`race`, `convoi.actif`, `gardian.actif`) et
+   * la TopBar comme le HUD choisissent leur affichage d'après eux. `abandonRun`
+   * et la mort ne remettent PAS ces drapeaux à zéro — ils laissent juste l'état
+   * repasser au menu. Sans ce nettoyage au départ, lancer une expédition après
+   * un convoi (ou une patrouille) abandonné laissait `convoi.actif` à vrai :
+   * la barre affichait « convoi » en pleine collecte. Chaque starter appelle
+   * donc ceci pour partir d'une ardoise propre.
+   *
+   * @param {'race'|'convoi'|'gardian'} [garde]  le mode qu'on s'apprête à lancer
+   */
+  _quitterAutresModes(garde) {
+    if (garde !== 'race') this.race = null;
+    if (garde !== 'convoi') this.convoi.reset();
+    if (garde !== 'gardian') this.gardian.reset();
+  }
+
   startRace(kind = 'daily') {
+    this._quitterAutresModes('race');
     // Verrou de fin remis à zéro ici aussi : startRace ne passe pas par
     // startRun, et une course héritant d'un verrou posé ne pourrait plus
     // jamais se terminer.
@@ -405,7 +425,9 @@ export class GameManager {
 
   // -------------------------------------------------------------------------
   startRun() {
-    this.race = null;              // une expédition normale n'est pas une course
+    // Une expédition ne garde aucun mode : on éteint course, convoi ET
+    // patrouille, sinon la barre et le HUD affichent celui d'avant.
+    this._quitterAutresModes();
     // La scène d'ouverture est RENDUE MUETTE ici aussi.
     //
     // Elle ne s'éteignait jamais d'elle-même : `active` passait à vrai au
@@ -502,7 +524,7 @@ export class GameManager {
    * ne doit jamais renoncer faute de moyens.
    */
   startGardian() {
-    this.race = null;
+    this._quitterAutresModes('gardian');
     const d = this.save.data;
     // On ne tient pas un secteur avec un vaisseau de collecte : la patrouille
     // exige une coque de police. Voir coqueDuMode().
@@ -593,8 +615,7 @@ export class GameManager {
    * @param id 'local' | 'regional' | 'longue'
    */
   startConvoi(id) {
-    this.race = null;
-    this.gardian.reset();
+    this._quitterAutresModes('convoi');
     const d = this.save.data;
     // Le fret se convoie avec une coque de transport : une soute de RAPTOR
     // rapporterait moitié moins qu'un MULE. Voir coqueDuMode().

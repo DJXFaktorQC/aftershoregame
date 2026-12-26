@@ -130,11 +130,6 @@ adProvider.init().then(async (dispo) => {
 });
 const input = new Input(canvas);
 const hud = new Hud(ctx, view);
-// TopBar néon (Expédition) : barre d'état HTML branchée aux vraies données.
-// Elle pose hud.topbarActive pour que le HUD canvas saute ses jauges
-// redondantes. Absente du DOM dans les tests logiques (Node) : on protège.
-const topbarEl = (typeof document !== 'undefined') && document.getElementById('topbar');
-const topbar = topbarEl ? new TopBar(topbarEl, hud) : null;
 const renderer = new Renderer(ctx, view);
 
 // Statistiques de jeu : inertes tant que STATS_URL est vide (Android, tests).
@@ -288,6 +283,14 @@ const screens = new Screens({
     isDemo: isDemoActive,
   },
 });
+
+// TopBar néon : barre d'état HTML branchée aux vraies données, un visage par
+// mode (cf. src/ui/TopBar.js). Elle pose hud.topbarActive pour que le HUD
+// canvas saute ses jauges redondantes. Son bouton pause est généré avec la
+// barre, donc on lui passe l'action pause ici plutôt que de la câbler sur un
+// id figé. Absente du DOM dans les tests logiques (Node) : on protège.
+const topbarEl = (typeof document !== 'undefined') && document.getElementById('topbar');
+const topbar = topbarEl ? new TopBar(topbarEl, hud, () => screens.on.pause()) : null;
 
 // Panne sèche : le jeu demande, l'interface propose. La publicité est
 // préchargée au départ de chaque expédition, pas au moment de la panne —

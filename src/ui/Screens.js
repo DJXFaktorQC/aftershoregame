@@ -133,8 +133,9 @@ export class Screens {
     click('btn-resume', () => this.on.resume());
     click('btn-abandon', () => this.on.abandon());
     click('btn-pause', () => this.on.pause());
-    // Bouton pause intégré à la TopBar néon (Expédition). Même action.
-    click('tb-pause', () => this.on.pause());
+    // Le bouton pause intégré à la TopBar néon (#tb-pause) est généré et câblé
+    // par src/ui/TopBar.js (il est recréé à chaque changement de mode), donc on
+    // ne le branche plus ici sur un id figé qui n'existe pas encore au boot.
     click('btn-records', () => {
       this.el.panelSettings.classList.add('hidden');
       this.el.panelRecords.classList.toggle('hidden');
