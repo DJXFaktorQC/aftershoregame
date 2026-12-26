@@ -203,6 +203,12 @@ export class Hud {
     ctx.save();
     ctx.textBaseline = 'top';
 
+    // La TopBar HTML (src/ui/TopBar.js) reprend, en convoi, la structure, le
+    // carburant, l'état du fret, la distance restante et le délai. Quand elle
+    // est active on saute ici tout ce bloc texte pour éviter le doublon ; le
+    // cadre d'alerte structure (ci-dessus), la manette et les flashs (ci-
+    // dessous) restent dessinés par le canvas.
+    if (!this.topbarActive) {
     // --- structure ----------------------------------------------------------
     ctx.font = `700 11px ${MONO}`;
     ctx.textAlign = 'left';
@@ -256,6 +262,7 @@ export class Hud {
     const dl = `${String(Math.floor(delai / 60)).padStart(2, '0')}:`
       + `${String(delai % 60).padStart(2, '0')}`;
     ctx.fillText(`${chrono} / ${dl}`, w, yTemps - 1);
+    }
 
     ctx.restore();
     // La manette et les retours de dégâts, comme dans tous les autres modes.
@@ -300,6 +307,12 @@ export class Hud {
       ctx.restore();
     }
 
+    // La TopBar HTML (src/ui/TopBar.js) reprend, en course, le chrono (avec
+    // l'écart au record), la porte en cours, la structure et la vitesse. Quand
+    // elle est active on saute ici tout ce bloc texte pour éviter le doublon ;
+    // le décompte de départ (ci-dessus) et le marqueur de porte en bord d'écran
+    // (ci-dessous) restent dessinés par le canvas.
+    if (!this.topbarActive) {
     // --- chronomètre, en gros et centré ------------------------------------
     const cs = Math.floor(r.time);
     const cx = Math.floor((r.time - cs) * 100);
@@ -359,6 +372,7 @@ export class Hud {
     ctx.font = `700 9px ${MONO}`;
     ctx.fillStyle = COLORS.dim;
     ctx.fillText(t('hud.speedUnit'), w - padX, pad + 30);
+    }
 
     // --- direction de la porte suivante ------------------------------------
     // Repère en bordure d'écran, comme celui de la station. Le trait
@@ -413,15 +427,16 @@ export class Hud {
     ctx.textBaseline = 'top';
     ctx.font = `700 11px ${MONO}`;
 
-    // La TopBar HTML (src/ui/TopBar.js) reprend, en Expédition, les jauges
-    // structure / soute / carburant et la valeur du butin. Quand elle est
-    // active on saute ici ces quatre éléments pour éviter le doublon ; tout
-    // le reste du HUD canvas (cadres d'alerte, avertissements centraux,
-    // signal, distance, démo, flashs) continue de se dessiner.
-    // En patrouille (Gardian) la soute devient la chaleur du canon : la
-    // TopBar ne la couvre pas, donc le HUD canvas garde la main.
+    // La TopBar HTML (src/ui/TopBar.js) reprend, selon le mode, les jauges
+    // qu'elle porte : en Expédition structure / soute / carburant / butin ; en
+    // patrouille structure / vague / XP. Quand elle est active on saute ici les
+    // éléments qu'elle couvre pour éviter le doublon ; tout le reste du HUD
+    // canvas (cadres d'alerte, avertissements centraux, signal, distance,
+    // vitesse, démo, flashs) continue de se dessiner.
+    // En patrouille la soute devient la chaleur du canon : la TopBar ne la
+    // couvre PAS, donc ce bloc-là reste dessiné par le canvas même barre active.
     const patrouille = !!g.gardian?.actif;
-    const htmlBar = this.topbarActive && !patrouille;
+    const htmlBar = this.topbarActive;
 
     // --- structure --------------------------------------------------------
     const barW = Math.min(190, w * 0.44);
@@ -608,7 +623,9 @@ export class Hud {
     // C'est tout ce qui compte pour décider de continuer, et le HUD est déjà
     // chargé — ajouter le reste (mines détruites, crédits) le rendrait
     // illisible au moment où il faut réagir vite.
-    if (g.gardian && g.gardian.actif) {
+    // La TopBar porte ces deux chiffres quand elle est active : on ne les
+    // redessine alors pas sur le canvas, pour éviter le doublon.
+    if (g.gardian && g.gardian.actif && !htmlBar) {
       const gx = view.w / 2;
       // Sous les jauges, pas à côté : centré en haut, « VAGUE n » passait
       // par-dessus la barre de structure et les deux devenaient illisibles.

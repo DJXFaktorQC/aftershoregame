@@ -1071,6 +1071,14 @@ html, body {
   --tb-fuel: #ff9a3c;
   --tb-soute: #b36bff;
   --tb-butin: #ffd84a;
+  /* Cellules propres aux autres modes */
+  --tb-chrono: #35e0ff;
+  --tb-porte: #35e0ff;
+  --tb-vitesse: #eaffff;
+  --tb-integrite: #4ea8ff;
+  --tb-dist: #35e0ff;
+  --tb-vague: #ff5da8;
+  --tb-xp: #ffd84a;
   pointer-events: auto;
   position: absolute;
   top: calc(8px + var(--sat));
@@ -1121,6 +1129,14 @@ html, body {
 .tb-cell[data-tb="carburant"] .tb-ico { color: var(--tb-fuel); }
 .tb-cell[data-tb="soute"] .tb-ico { color: var(--tb-soute); }
 .tb-cell[data-tb="butin"] .tb-ico { color: var(--tb-butin); }
+.tb-cell[data-tb="chrono"] .tb-ico { color: var(--tb-chrono); }
+.tb-cell[data-tb="delai"] .tb-ico { color: var(--tb-chrono); }
+.tb-cell[data-tb="porte"] .tb-ico { color: var(--tb-porte); }
+.tb-cell[data-tb="vitesse"] .tb-ico { color: var(--tb-vitesse); }
+.tb-cell[data-tb="integrite"] .tb-ico { color: var(--tb-integrite); }
+.tb-cell[data-tb="dist"] .tb-ico { color: var(--tb-dist); }
+.tb-cell[data-tb="vague"] .tb-ico { color: var(--tb-vague); }
+.tb-cell[data-tb="xp"] .tb-ico { color: var(--tb-xp); }
 
 .tb-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .tb-label {
@@ -1134,6 +1150,14 @@ html, body {
 .tb-val small { font-size: 9px; color: #8fb6c6; font-weight: 400; }
 .tb-val--big { font-size: 14px; color: var(--tb-butin); text-shadow: 0 0 8px rgba(255, 216, 74, 0.35); }
 .tb-val--big b { font-size: 15px; }
+/* Valeur « focale » du mode : le chrono en course, l'intégrité en convoi,
+   la vague en patrouille. Un cran plus gros, c'est elle qu'on lit en premier. */
+.tb-val--focal { font-size: 15px; }
+.tb-val--focal b { font-size: 16px; }
+/* Sous-titre discret sous une valeur focale (écart au record en course). */
+.tb-hint { font-size: 9px; font-weight: 700; letter-spacing: 0.04em; line-height: 1; margin-top: 1px; min-height: 9px; }
+.tb-hint.good { color: var(--tb-coque); text-shadow: 0 0 6px rgba(78, 240, 138, 0.4); }
+.tb-hint.bad { color: #ff5d5d; text-shadow: 0 0 6px rgba(255, 93, 93, 0.4); }
 
 /* Jauge segmentée : fond rainuré (segments) + remplissage coloré. */
 .tb-gauge {
@@ -1156,9 +1180,15 @@ html, body {
   border-radius: 3px;
   transition: transform 0.25s ease-out, background 0.3s;
 }
+/* Remplissages de jauge, par cellule (id) et par famille de couleur (classe).
+   Les cellules générées en JS portent #tb-<clé>-fill ; celles qui réutilisent
+   une couleur d'une autre cellule portent en plus une classe .fill-<couleur>. */
 #tb-coque-fill { background: linear-gradient(90deg, #2bbd63, var(--tb-coque)); box-shadow: 0 0 6px rgba(78, 240, 138, 0.5); }
+#tb-carburant-fill,
 #tb-fuel-fill  { background: linear-gradient(90deg, #d9701f, var(--tb-fuel)); box-shadow: 0 0 6px rgba(255, 154, 60, 0.5); }
 #tb-soute-fill { background: linear-gradient(90deg, #7d3fd1, var(--tb-soute)); box-shadow: 0 0 6px rgba(179, 107, 255, 0.5); }
+.fill-integrite { background: linear-gradient(90deg, #2f6fb8, var(--tb-integrite)); box-shadow: 0 0 6px rgba(78, 168, 255, 0.5); }
+.fill-porte { background: linear-gradient(90deg, #1f7fa8, var(--tb-porte)); box-shadow: 0 0 6px rgba(53, 224, 255, 0.5); }
 
 /* Bouton pause intégré, style néon. */
 .tb-pause {
