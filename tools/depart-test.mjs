@@ -45,6 +45,16 @@ function nouveauJeu() {
   const save = new SaveManager();
   save.data.ownedShips = ['scout', 'hornet', 'aegis'];
   save.data.xp = 999999;
+  // Leçons neutralisées par défaut : elles se déclenchent sur un dégât, une
+  // mine ou un drone du champ (semé AU HASARD à chaque run) et mettent le jeu
+  // en PAUSED. Un test d'amarrage qui traverse le champ plein gaz tombait
+  // alors par intermittence — le RAPTOR, le plus rapide, percutait un
+  // astéroïde, « damage » se déclenchait, et la run ne finissait jamais en
+  // RESULT. Les deux blocs qui testent EXPRÈS les leçons les réarment.
+  // Même convention que kaboom-test et smoke-test.
+  save.data.lessonsSeen = {
+    mine: 1, drone: 1, signal: 1, cargoFull: 1, damage: 1, garage: 1, minetow: 1,
+  };
   const economy = new EconomyManager(save);
   const xp = new XpSystem(save);
   return new GameManager({
@@ -197,6 +207,8 @@ console.log('\nrentrer en poussant');
 console.log('\nune leçon par-dessus le résultat');
 {
   const g = nouveauJeu();
+  // Ce bloc teste la leçon « garage » : on la réarme (nouveauJeu les neutralise).
+  g.save.data.lessonsSeen = {};
   g.startRun();
   g._extract();
   verifier('la run se termine', g.state === STATE.RESULT, `état = ${g.state}`);
@@ -215,6 +227,8 @@ console.log('\nune leçon par-dessus le résultat');
 console.log('\nune leçon en plein vol');
 {
   const g = nouveauJeu();
+  // Ce bloc teste la leçon « mine » : on la réarme (nouveauJeu les neutralise).
+  g.save.data.lessonsSeen = {};
   g.startRun();
   verifier('la partie tourne', g.state === STATE.PLAYING, `état = ${g.state}`);
 
